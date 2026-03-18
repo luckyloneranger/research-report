@@ -1,4 +1,5 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import Breadcrumbs from "../components/Breadcrumbs";
 import { useReport, useUpdateReport } from "../hooks/useReports";
 import { api } from "../api/client";
 import type { PaginatedResponse } from "../api/client";
@@ -80,15 +81,10 @@ export default function ReportView() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <Link
-            to="/reports"
-            className="text-xs transition-colors duration-100"
-            style={{ color: "var(--text-muted)" }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = "var(--primary)")}
-            onMouseLeave={(e) => (e.currentTarget.style.color = "var(--text-muted)")}
-          >
-            Reports
-          </Link>
+          <Breadcrumbs items={[
+            { label: "Reports", href: "/reports" },
+            { label: report.title },
+          ]} />
           <h1
             className="text-lg font-semibold mt-1"
             style={{ color: "var(--text-strong)" }}
