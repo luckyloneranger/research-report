@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.models.report import ReportStatus
 
@@ -12,7 +12,7 @@ class ReportResponse(BaseModel):
     title: str
     summary: str | None
     content: dict | None
-    metadata_: dict | None = None
+    metadata: dict | None = Field(default=None, validation_alias="metadata_")
     status: ReportStatus
     created_at: datetime
     updated_at: datetime

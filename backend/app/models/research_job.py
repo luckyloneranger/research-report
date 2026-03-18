@@ -48,3 +48,9 @@ class ResearchJob(Base):
     )
 
     report: Mapped["Report"] = relationship(back_populates="research_job")
+
+    @property
+    def report_id(self) -> uuid.UUID | None:
+        if self.report:
+            return self.report.id
+        return None

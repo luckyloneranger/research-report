@@ -3,10 +3,20 @@ from app.schemas.research_job import (
     ResearchJobResponse,
 )
 from app.schemas.report import ReportResponse, ReportUpdate
-from app.schemas.opportunity import OpportunityResponse, OpportunityUpdate
+from app.schemas.opportunity import (
+    BulkUpdateRequest,
+    OpportunityCreate,
+    OpportunityResponse,
+    OpportunityUpdate,
+)
 
 __all__ = [
-    "ResearchJobCreate", "ResearchJobResponse",
-    "ReportResponse", "ReportUpdate",
-    "OpportunityResponse", "OpportunityUpdate",
+    "BulkUpdateRequest",
+    "OpportunityCreate",
+    "OpportunityResponse",
+    "OpportunityUpdate",
+    "ReportResponse",
+    "ReportUpdate",
+    "ResearchJobCreate",
+    "ResearchJobResponse",
 ]
