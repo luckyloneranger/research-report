@@ -27,9 +27,9 @@ services:
     volumes:
       - .:/app
 
-  celery-worker:
+  worker:
     build: .
-    command: celery -A app.tasks worker --loglevel=info
+    command: python -m app.worker
     env_file: .env
     depends_on:
       - db

@@ -1,28 +1,23 @@
 import pytest
-from unittest.mock import patch, MagicMock
 from uuid import UUID as PyUUID
 
 
 @pytest.fixture
 async def _create_research_job(client):
     """Helper fixture that creates a research job and returns the response data."""
-    with patch("app.api.v1.research.run_deep_research") as mock_task:
-        mock_task.delay.return_value = MagicMock(id="celery-task-id")
-        response = await client.post(
-            "/api/v1/research/",
-            json={"topic": "AI trends 2026"},
-        )
+    response = await client.post(
+        "/api/v1/research/",
+        json={"topic": "AI trends 2026"},
+    )
     return response.json()
 
 
 @pytest.mark.asyncio
 async def test_create_research_job(client):
-    with patch("app.api.v1.research.run_deep_research") as mock_task:
-        mock_task.delay.return_value = MagicMock(id="celery-task-id")
-        response = await client.post(
-            "/api/v1/research/",
-            json={"topic": "AI trends 2026"},
-        )
+    response = await client.post(
+        "/api/v1/research/",
+        json={"topic": "AI trends 2026"},
+    )
     assert response.status_code == 201
     data = response.json()
     assert data["topic"] == "AI trends 2026"
@@ -40,13 +35,11 @@ async def test_list_research_jobs(client):
 async def test_list_research_jobs_pagination(client):
     """Test pagination returns X-Total-Count header and respects limit/offset."""
     # Create a few jobs
-    with patch("app.api.v1.research.run_deep_research") as mock_task:
-        mock_task.delay.return_value = MagicMock(id="celery-task-id")
-        for i in range(3):
-            await client.post(
-                "/api/v1/research/",
-                json={"topic": f"Topic {i}"},
-            )
+    for i in range(3):
+        await client.post(
+            "/api/v1/research/",
+            json={"topic": f"Topic {i}"},
+        )
 
     # Test default pagination
     response = await client.get("/api/v1/research/")
@@ -69,10 +62,8 @@ async def test_list_research_jobs_pagination(client):
 @pytest.mark.asyncio
 async def test_list_research_jobs_search(client):
     """Test search filters by topic using ILIKE."""
-    with patch("app.api.v1.research.run_deep_research") as mock_task:
-        mock_task.delay.return_value = MagicMock(id="celery-task-id")
-        await client.post("/api/v1/research/", json={"topic": "AI trends 2026"})
-        await client.post("/api/v1/research/", json={"topic": "Quantum computing"})
+    await client.post("/api/v1/research/", json={"topic": "AI trends 2026"})
+    await client.post("/api/v1/research/", json={"topic": "Quantum computing"})
 
     # Search for "AI"
     response = await client.get("/api/v1/research/?search=AI")
@@ -86,12 +77,10 @@ async def test_list_research_jobs_search(client):
 @pytest.mark.asyncio
 async def test_delete_research_job_completed(client):
     """Test deleting a completed research job."""
-    with patch("app.api.v1.research.run_deep_research") as mock_task:
-        mock_task.delay.return_value = MagicMock(id="celery-task-id")
-        create_resp = await client.post(
-            "/api/v1/research/",
-            json={"topic": "Delete me"},
-        )
+    create_resp = await client.post(
+        "/api/v1/research/",
+        json={"topic": "Delete me"},
+    )
     job_id = create_resp.json()["id"]
 
     # Manually set status to completed via DB
@@ -114,12 +103,10 @@ async def test_delete_research_job_completed(client):
 @pytest.mark.asyncio
 async def test_delete_research_job_pending_fails(client):
     """Test deleting a pending research job returns 400."""
-    with patch("app.api.v1.research.run_deep_research") as mock_task:
-        mock_task.delay.return_value = MagicMock(id="celery-task-id")
-        create_resp = await client.post(
-            "/api/v1/research/",
-            json={"topic": "Do not delete me"},
-        )
+    create_resp = await client.post(
+        "/api/v1/research/",
+        json={"topic": "Do not delete me"},
+    )
     job_id = create_resp.json()["id"]
 
     response = await client.delete(f"/api/v1/research/{job_id}")
@@ -129,12 +116,10 @@ async def test_delete_research_job_pending_fails(client):
 @pytest.mark.asyncio
 async def test_research_job_response_has_report_id(client):
     """Test that the response includes report_id field."""
-    with patch("app.api.v1.research.run_deep_research") as mock_task:
-        mock_task.delay.return_value = MagicMock(id="celery-task-id")
-        create_resp = await client.post(
-            "/api/v1/research/",
-            json={"topic": "Has report_id field"},
-        )
+    create_resp = await client.post(
+        "/api/v1/research/",
+        json={"topic": "Has report_id field"},
+    )
     data = create_resp.json()
     # report_id should be None since no report is created yet
     assert "report_id" in data

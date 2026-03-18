@@ -1,10 +1,13 @@
 import pytest
+from unittest.mock import AsyncMock
+
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from app.db import Base, get_db
 from app.main import app
+from app.redis import get_redis
 
 # In-memory SQLite for tests
 test_engine = create_async_engine(
@@ -20,7 +23,14 @@ async def override_get_db():
         yield session
 
 
+async def override_get_redis():
+    mock = AsyncMock()
+    mock.xadd = AsyncMock()
+    yield mock
+
+
 app.dependency_overrides[get_db] = override_get_db
+app.dependency_overrides[get_redis] = override_get_redis
 
 
 @pytest.fixture(autouse=True)

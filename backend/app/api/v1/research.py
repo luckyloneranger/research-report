@@ -1,25 +1,29 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from redis.asyncio import Redis
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db import get_db
 from app.models.research_job import ResearchJob, ResearchJobStatus
+from app.redis import get_redis
 from app.schemas.research_job import (
     ResearchJobCreate,
     ResearchJobResponse,
 )
-from app.tasks.research import run_deep_research
 
 router = APIRouter(prefix="/research", tags=["research"])
+
+STREAM_NAME = "research_jobs"
 
 
 @router.post("/", response_model=ResearchJobResponse, status_code=201)
 async def create_research_job(
     data: ResearchJobCreate,
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ):
     job = ResearchJob(topic=data.topic, context=data.context)
     db.add(job)
@@ -33,7 +37,7 @@ async def create_research_job(
     )
     job = result.scalars().first()
 
-    run_deep_research.delay(str(job.id))
+    await redis.xadd(STREAM_NAME, {"job_id": str(job.id)})
 
     return job
 
@@ -106,6 +110,7 @@ async def delete_research_job(
 async def retry_research_job(
     job_id: UUID,
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ):
     job = await db.get(ResearchJob, job_id)
     if not job:
@@ -117,5 +122,5 @@ async def retry_research_job(
     job.error = None
     await db.commit()
 
-    run_deep_research.delay(str(job.id))
+    await redis.xadd(STREAM_NAME, {"job_id": str(job.id)})
     return {"message": "Research job retried"}

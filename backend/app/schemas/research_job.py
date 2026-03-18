@@ -18,7 +18,6 @@ class ResearchJobResponse(BaseModel):
     status: ResearchJobStatus
     research_plan: dict | None
     error: str | None
-    celery_task_id: str | None = None
     report_id: UUID | None = None
     started_at: datetime | None = None
     completed_at: datetime | None = None
