@@ -2,6 +2,8 @@ import { useParams, Link } from "react-router-dom";
 import { useReport, useUpdateReport } from "../hooks/useReports";
 import { api } from "../api/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 export default function ReportView() {
   const { id } = useParams<{ id: string }>();
@@ -49,6 +51,12 @@ export default function ReportView() {
           >
             {report.title}
           </h1>
+          <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
+            {new Date(report.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+            {" · "}
+            {sections.length} sections
+            {opportunities && ` · ${opportunities.length} opportunities`}
+          </p>
         </div>
         {report.status === "draft" && (
           <button
@@ -99,11 +107,8 @@ export default function ReportView() {
           >
             {section.heading}
           </h2>
-          <div
-            className="text-sm leading-relaxed whitespace-pre-wrap"
-            style={{ color: "var(--text)" }}
-          >
-            {section.content}
+          <div className="report-content text-sm leading-relaxed">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{section.content}</ReactMarkdown>
           </div>
         </div>
       ))}

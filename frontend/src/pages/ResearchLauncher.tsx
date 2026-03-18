@@ -1,14 +1,17 @@
 import { useState, useEffect } from "react";
-import { useResearchJobs, useCreateResearch } from "../hooks/useResearchJobs";
+import { useResearchJobs, useCreateResearch, useRetryResearch } from "../hooks/useResearchJobs";
 import { api } from "../api/client";
 import { Link } from "react-router-dom";
 import { statusStyle } from "../utils/status";
+import toast from "react-hot-toast";
+import type { ResearchJob } from "../types";
 
 export default function ResearchLauncher() {
   const [topic, setTopic] = useState("");
   const [context, setContext] = useState("");
   const { data: jobs, isLoading } = useResearchJobs();
   const createResearch = useCreateResearch();
+  const retryResearch = useRetryResearch();
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
 
@@ -158,10 +161,16 @@ export default function ResearchLauncher() {
           className="border overflow-hidden"
           style={{ borderColor: "var(--border)", borderRadius: 8 }}
         >
-          {jobs.map((job: any, i: number) => (
+          {jobs.map((job: ResearchJob, i: number) => (
             <Link
               key={job.id}
-              to={job.status === "completed" || job.status === "reviewing" ? `/reports` : "#"}
+              to={
+                job.status === "completed" || job.status === "reviewing"
+                  ? job.report_id
+                    ? `/reports/${job.report_id}`
+                    : "/reports"
+                  : "#"
+              }
               className="flex items-center justify-between px-4 py-3 transition-colors duration-100"
               style={{
                 borderBottom: i < jobs.length - 1 ? "1px solid var(--border)" : "none",
@@ -177,6 +186,11 @@ export default function ResearchLauncher() {
                 >
                   {job.topic}
                 </p>
+                {job.status === "failed" && job.error && (
+                  <p className="text-xs mt-0.5 truncate" style={{ color: "var(--text-muted)" }}>
+                    {job.error}
+                  </p>
+                )}
                 <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
                   {new Date(job.created_at).toLocaleDateString("en-US", {
                     month: "short",
@@ -185,12 +199,57 @@ export default function ResearchLauncher() {
                   })}
                 </p>
               </div>
-              <span
-                className="text-xs font-medium px-2 py-0.5 shrink-0"
-                style={{ borderRadius: 4, ...statusStyle(job.status) }}
-              >
-                {job.status}
-              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                {job.status === "failed" && (
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      retryResearch.mutate(job.id, {
+                        onSuccess: () => toast.success("Research retried"),
+                        onError: () => toast.error("Retry failed"),
+                      });
+                    }}
+                    className="text-xs px-2 py-0.5 font-medium transition-opacity duration-100"
+                    style={{
+                      background: "var(--warning-muted)",
+                      color: "var(--warning)",
+                      borderRadius: 6,
+                      border: "none",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Retry
+                  </button>
+                )}
+                {job.status === "completed" && (
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setTopic(job.topic);
+                      setContext(job.context || "");
+                      toast.success("Form pre-filled — edit and re-run");
+                    }}
+                    className="text-xs px-2 py-0.5 font-medium transition-opacity duration-100"
+                    style={{
+                      background: "var(--border-subtle)",
+                      color: "var(--text-muted)",
+                      borderRadius: 6,
+                      border: "none",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Re-run
+                  </button>
+                )}
+                <span
+                  className="text-xs font-medium px-2 py-0.5"
+                  style={{ borderRadius: 4, ...statusStyle(job.status) }}
+                >
+                  {job.status}
+                </span>
+              </div>
             </Link>
           ))}
         </div>
