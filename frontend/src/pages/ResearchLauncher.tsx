@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { statusStyle } from "../utils/status";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import toast from "react-hot-toast";
+import { SkeletonJobList } from "../components/Skeleton";
 import type { ResearchJob } from "../types";
 
 export default function ResearchLauncher() {
@@ -219,7 +220,7 @@ export default function ResearchLauncher() {
       </h2>
 
       {isLoading ? (
-        <p className="text-sm" role="status" style={{ color: "var(--text-muted)" }}>Loading...</p>
+        <SkeletonJobList />
       ) : !jobs?.length ? (
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>No research jobs yet.</p>
       ) : (

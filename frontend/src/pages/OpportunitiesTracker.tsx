@@ -15,6 +15,7 @@ import Pagination from "../components/Pagination";
 import ConfirmDialog from "../components/ConfirmDialog";
 import OpportunityDetailPanel from "../components/OpportunityDetailPanel";
 import toast from "react-hot-toast";
+import { SkeletonTableRow } from "../components/Skeleton";
 
 const STATUS_OPTIONS = ["suggested", "accepted", "dismissed", "in_progress", "acted_on"];
 const IMPACT_OPTIONS = ["low", "medium", "high"];
@@ -494,7 +495,13 @@ export default function OpportunitiesTracker() {
       )}
 
       {isLoading ? (
-        <p className="text-sm" role="status" style={{ color: "var(--text-muted)" }}>Loading...</p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
+            <tbody>
+              {Array.from({ length: 5 }).map((_, i) => <SkeletonTableRow key={i} />)}
+            </tbody>
+          </table>
+        </div>
       ) : !opportunities?.length ? (
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>No opportunities found.</p>
       ) : (

@@ -7,6 +7,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import toast from "react-hot-toast";
+import { SkeletonReportView } from "../components/Skeleton";
 
 export default function ReportView() {
   const { id } = useParams<{ id: string }>();
@@ -29,7 +30,7 @@ export default function ReportView() {
   });
 
   if (isLoading)
-    return <p className="text-sm" role="status" style={{ color: "var(--text-muted)" }}>Loading report...</p>;
+    return <SkeletonReportView />;
   if (!report)
     return <p className="text-sm" style={{ color: "var(--danger)" }}>Report not found.</p>;
 

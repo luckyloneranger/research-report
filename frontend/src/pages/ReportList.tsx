@@ -7,6 +7,7 @@ import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../components/ConfirmDialog";
 import toast from "react-hot-toast";
+import { SkeletonCard } from "../components/Skeleton";
 import { useState } from "react";
 
 const SORT_OPTIONS = [
@@ -158,7 +159,9 @@ export default function ReportList() {
       </div>
 
       {isLoading ? (
-        <p className="text-sm" role="status" style={{ color: "var(--text-muted)" }}>Loading reports...</p>
+        <div className="border overflow-hidden" style={{ borderColor: "var(--border)", borderRadius: 8 }}>
+          {Array.from({ length: 3 }).map((_, i) => <SkeletonCard key={i} />)}
+        </div>
       ) : !reports?.length ? (
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>
           No reports found.
