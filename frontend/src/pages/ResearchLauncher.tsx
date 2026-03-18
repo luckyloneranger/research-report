@@ -128,23 +128,75 @@ export default function ResearchLauncher() {
         </button>
       </form>
 
-      {liveStatus && (
-        <div
-          className="flex items-center gap-3 px-4 py-3 mb-6 border text-sm"
-          style={{
-            background: "var(--primary-muted)",
-            borderColor: "var(--primary)",
-            borderRadius: 6,
-            color: "var(--primary)",
-          }}
-        >
-          <span
-            className="inline-block w-2 h-2 rounded-full animate-pulse"
-            style={{ background: "var(--primary)" }}
-          />
-          Research in progress: {liveStatus}
-        </div>
-      )}
+      {liveStatus && (() => {
+        const steps = [
+          { key: "researching", label: "Researching" },
+          { key: "generating", label: "Generating report" },
+          { key: "reviewing", label: "Extracting opportunities" },
+          { key: "completed", label: "Done" },
+        ];
+        const activeIndex = steps.findIndex((s) => s.key === liveStatus);
+
+        return (
+          <div
+            className="px-4 py-3 mb-6 border"
+            style={{
+              background: "var(--surface)",
+              borderColor: "var(--border)",
+              borderRadius: 6,
+            }}
+          >
+            <div className="flex items-center gap-1">
+              {steps.map((step, i) => {
+                const isDone = activeIndex > i;
+                const isActive = activeIndex === i;
+                const isPending = activeIndex < i;
+
+                return (
+                  <div key={step.key} className="flex items-center">
+                    {i > 0 && (
+                      <span
+                        className="mx-1.5 text-xs"
+                        style={{ color: isDone ? "var(--success)" : "var(--border)" }}
+                      >
+                        —
+                      </span>
+                    )}
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className="inline-block w-1.5 h-1.5 rounded-full"
+                        style={{
+                          background: isDone
+                            ? "var(--success)"
+                            : isActive
+                            ? "var(--primary)"
+                            : "var(--border)",
+                          ...(isActive ? { animation: "pulse 2s infinite" } : {}),
+                        }}
+                      />
+                      <span
+                        className="text-xs"
+                        style={{
+                          color: isDone
+                            ? "var(--success)"
+                            : isActive
+                            ? "var(--primary)"
+                            : isPending
+                            ? "var(--text-muted)"
+                            : "var(--text-muted)",
+                          fontWeight: isActive ? 500 : 400,
+                        }}
+                      >
+                        {step.label}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       <h2
         className="text-sm font-medium mb-3"

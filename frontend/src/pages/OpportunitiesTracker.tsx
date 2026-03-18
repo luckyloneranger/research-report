@@ -9,9 +9,10 @@ import {
 import { useReports } from "../hooks/useReports";
 import { Link } from "react-router-dom";
 import { statusStyle } from "../utils/status";
-import type { OpportunityStatus, OpportunityImpact } from "../types";
+import type { Opportunity, OpportunityStatus, OpportunityImpact } from "../types";
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../components/ConfirmDialog";
+import OpportunityDetailPanel from "../components/OpportunityDetailPanel";
 import toast from "react-hot-toast";
 
 const STATUS_OPTIONS = ["suggested", "accepted", "dismissed", "in_progress", "acted_on"];
@@ -44,6 +45,9 @@ export default function OpportunitiesTracker() {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [offset, setOffset] = useState(0);
   const limit = 20;
+
+  // Detail panel
+  const [selectedOpportunity, setSelectedOpportunity] = useState<Opportunity | null>(null);
 
   // Bulk selection
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -200,6 +204,43 @@ export default function OpportunitiesTracker() {
           {showNewForm ? "Cancel" : "New"}
         </button>
       </div>
+
+      {/* Summary dashboard */}
+      {opportunities && opportunities.length > 0 && (() => {
+        const statusCounts: Record<string, number> = {};
+        const impactCounts: Record<string, number> = {};
+        for (const o of opportunities) {
+          statusCounts[o.status] = (statusCounts[o.status] || 0) + 1;
+          if (o.impact) impactCounts[o.impact] = (impactCounts[o.impact] || 0) + 1;
+        }
+        const statusParts = Object.entries(statusCounts)
+          .map(([k, v]) => ({ label: k.replace("_", " "), count: v }));
+        const impactParts = Object.entries(impactCounts)
+          .map(([k, v]) => ({ label: k, count: v }));
+
+        return (
+          <p className="text-xs mb-5" style={{ color: "var(--text-muted)" }}>
+            <span style={{ color: "var(--text-strong)" }}>{total}</span> total
+            {statusParts.map((s) => (
+              <span key={s.label}>
+                {" · "}
+                <span style={{ color: "var(--text-strong)" }}>{s.count}</span> {s.label}
+              </span>
+            ))}
+            {impactParts.length > 0 && (
+              <>
+                <span style={{ margin: "0 6px", color: "var(--border)" }}>|</span>
+                {impactParts.map((s, i) => (
+                  <span key={s.label}>
+                    {i > 0 && " · "}
+                    <span style={{ color: "var(--text-strong)" }}>{s.count}</span> {s.label}
+                  </span>
+                ))}
+              </>
+            )}
+          </p>
+        );
+      })()}
 
       {showNewForm && (
         <form
@@ -459,7 +500,8 @@ export default function OpportunitiesTracker() {
                   <tr
                     key={opp.id}
                     className="transition-colors duration-100"
-                    style={{ borderBottom: "1px solid var(--border)" }}
+                    style={{ borderBottom: "1px solid var(--border)", cursor: "pointer" }}
+                    onClick={() => setSelectedOpportunity(opp)}
                     onMouseEnter={(e) =>
                       (e.currentTarget.style.background = "var(--surface)")
                     }
@@ -467,7 +509,7 @@ export default function OpportunitiesTracker() {
                       (e.currentTarget.style.background = "transparent")
                     }
                   >
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={selectedIds.has(opp.id)}
@@ -536,7 +578,7 @@ export default function OpportunitiesTracker() {
                         {opp.impact || "\u2014"}
                       </span>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                       <select
                         value={opp.status}
                         onChange={(e) =>
@@ -593,6 +635,11 @@ export default function OpportunitiesTracker() {
         message={`Are you sure you want to ${confirmAction?.label ?? ""} ${selectedIds.size} selected opportunities?`}
         onConfirm={handleBulkAction}
         onCancel={() => setConfirmAction(null)}
+      />
+
+      <OpportunityDetailPanel
+        opportunity={selectedOpportunity}
+        onClose={() => setSelectedOpportunity(null)}
       />
     </div>
   );

@@ -36,6 +36,18 @@ export default function ReportView() {
   const sections = report.content?.sections || [];
   const sources = report.content?.sources || [];
 
+  function extractDomain(url: string): string {
+    try {
+      const hostname = new URL(url).hostname.replace("www.", "");
+      if (url.includes("vertexaisearch") || url.includes("googleusercontent.com/proxy")) {
+        return "Google Search";
+      }
+      return hostname;
+    } catch {
+      return url;
+    }
+  }
+
   const handleExport = async () => {
     try {
       await api.exportReport(id!, "md");
@@ -140,9 +152,42 @@ export default function ReportView() {
         </div>
       )}
 
+      {sections.length > 2 && (
+        <div
+          className="border px-4 py-3 mb-6"
+          style={{
+            background: "var(--surface)",
+            borderColor: "var(--border)",
+            borderRadius: 8,
+          }}
+        >
+          <p className="text-xs font-medium mb-2" style={{ color: "var(--text-muted)" }}>
+            Contents
+          </p>
+          <ul className="space-y-1">
+            {sections.map((section: any, i: number) => (
+              <li key={i}>
+                <a
+                  href={`#section-${i}`}
+                  className="text-sm transition-colors duration-100"
+                  style={{ color: "var(--primary)" }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    document.getElementById(`section-${i}`)?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                >
+                  {section.heading}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {sections.map((section: any, i: number) => (
         <div
           key={i}
+          id={`section-${i}`}
           className="border px-5 py-4 mb-4"
           style={{
             background: "var(--surface)",
@@ -303,7 +348,7 @@ export default function ReportView() {
                       onMouseEnter={(e) => (e.currentTarget.style.color = "var(--secondary)")}
                       onMouseLeave={(e) => (e.currentTarget.style.color = "var(--primary)")}
                     >
-                      {source}
+                      {extractDomain(source)}
                     </a>
                   ) : (
                     source
