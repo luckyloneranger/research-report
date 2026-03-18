@@ -1,3 +1,5 @@
+import * as Dialog from "@radix-ui/react-dialog";
+
 interface KeyboardShortcutsHelpProps {
   open: boolean;
   onClose: () => void;
@@ -24,73 +26,75 @@ const badgeStyle: React.CSSProperties = {
 };
 
 export default function KeyboardShortcutsHelp({ open, onClose }: KeyboardShortcutsHelpProps) {
-  if (!open) return null;
-
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 1000,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "rgba(0,0,0,0.5)",
-      }}
-      onClick={onClose}
-    >
-      <div
-        style={{
-          background: "var(--surface)",
-          border: "1px solid var(--border)",
-          borderRadius: 8,
-          padding: 24,
-          maxWidth: 360,
-          width: "90%",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3
-          className="text-sm font-semibold mb-4"
-          style={{ color: "var(--text-strong)" }}
+    <Dialog.Root open={open} onOpenChange={(isOpen) => { if (!isOpen) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1000,
+            background: "rgba(0,0,0,0.5)",
+          }}
+        />
+        <Dialog.Content
+          style={{
+            position: "fixed",
+            top: "50%",
+            left: "50%",
+            transform: "translate(-50%, -50%)",
+            zIndex: 1001,
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 8,
+            padding: 24,
+            maxWidth: 360,
+            width: "90%",
+          }}
         >
-          Keyboard shortcuts
-        </h3>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {shortcuts.map((s) => (
-            <div
-              key={s.keys}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-              }}
-            >
-              <span className="text-sm" style={{ color: "var(--text)" }}>
-                {s.description}
-              </span>
-              <span style={badgeStyle}>{s.keys}</span>
-            </div>
-          ))}
-        </div>
-        <div className="flex justify-end mt-5">
-          <button
-            onClick={onClose}
-            aria-label="Close keyboard shortcuts"
-            className="px-3 py-1.5 text-xs font-medium"
-            style={{
-              background: "var(--border-subtle)",
-              color: "var(--text)",
-              border: "none",
-              borderRadius: 6,
-              cursor: "pointer",
-            }}
+          <Dialog.Title
+            className="text-sm font-semibold mb-4"
+            style={{ color: "var(--text-strong)" }}
           >
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+            Keyboard shortcuts
+          </Dialog.Title>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {shortcuts.map((s) => (
+              <div
+                key={s.keys}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                }}
+              >
+                <span className="text-sm" style={{ color: "var(--text)" }}>
+                  {s.description}
+                </span>
+                <span style={badgeStyle}>{s.keys}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end mt-5">
+            <Dialog.Close asChild>
+              <button
+                aria-label="Close keyboard shortcuts"
+                className="px-3 py-1.5 text-xs font-medium"
+                style={{
+                  background: "var(--border-subtle)",
+                  color: "var(--text)",
+                  border: "none",
+                  borderRadius: 6,
+                  cursor: "pointer",
+                }}
+              >
+                Close
+              </button>
+            </Dialog.Close>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
