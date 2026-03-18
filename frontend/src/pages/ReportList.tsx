@@ -158,7 +158,7 @@ export default function ReportList() {
       </div>
 
       {isLoading ? (
-        <p className="text-sm" style={{ color: "var(--text-muted)" }}>Loading reports...</p>
+        <p className="text-sm" role="status" style={{ color: "var(--text-muted)" }}>Loading reports...</p>
       ) : !reports?.length ? (
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>
           No reports found.
@@ -210,6 +210,7 @@ export default function ReportList() {
                 <div className="flex items-center gap-2 shrink-0 ml-4 mt-0.5">
                   <button
                     onClick={(e) => handleExport(e, report.id)}
+                    aria-label="Export report"
                     className="text-xs px-2 py-0.5 font-medium transition-opacity duration-100"
                     style={{
                       background: "var(--border-subtle)",
@@ -227,6 +228,7 @@ export default function ReportList() {
                       e.stopPropagation();
                       setDeleteId(report.id);
                     }}
+                    aria-label="Delete report"
                     className="text-xs px-2 py-0.5 font-medium transition-opacity duration-100"
                     style={{
                       background: "var(--danger-muted)",

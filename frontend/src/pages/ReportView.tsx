@@ -29,7 +29,7 @@ export default function ReportView() {
   });
 
   if (isLoading)
-    return <p className="text-sm" style={{ color: "var(--text-muted)" }}>Loading report...</p>;
+    return <p className="text-sm" role="status" style={{ color: "var(--text-muted)" }}>Loading report...</p>;
   if (!report)
     return <p className="text-sm" style={{ color: "var(--danger)" }}>Report not found.</p>;
 
@@ -104,6 +104,7 @@ export default function ReportView() {
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={handleExport}
+            aria-label="Download report"
             className="px-3 py-1.5 text-xs font-medium transition-opacity duration-100"
             style={secondaryBtn}
           >
@@ -112,6 +113,7 @@ export default function ReportView() {
           {report.status === "reviewed" && (
             <button
               onClick={handleArchive}
+              aria-label="Archive report"
               className="px-3 py-1.5 text-xs font-medium transition-opacity duration-100"
               style={secondaryBtn}
             >
@@ -121,6 +123,7 @@ export default function ReportView() {
           {report.status === "draft" && (
             <button
               onClick={() => updateReport.mutate({ status: "reviewed" })}
+              aria-label="Mark report as reviewed"
               className="px-3 py-1.5 text-xs font-medium transition-opacity duration-100"
               style={{
                 background: "var(--success)",
@@ -284,6 +287,7 @@ export default function ReportView() {
                         onClick={() =>
                           updateOpp.mutate({ oppId: opp.id, data: { status: "accepted" } })
                         }
+                        aria-label="Accept opportunity"
                         className="text-xs px-2.5 py-1 font-medium"
                         style={{
                           background: "var(--success-muted)",
@@ -299,6 +303,7 @@ export default function ReportView() {
                         onClick={() =>
                           updateOpp.mutate({ oppId: opp.id, data: { status: "dismissed" } })
                         }
+                        aria-label="Dismiss opportunity"
                         className="text-xs px-2.5 py-1 font-medium"
                         style={{
                           background: "var(--border-subtle)",

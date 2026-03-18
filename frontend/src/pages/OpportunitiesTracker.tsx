@@ -450,6 +450,7 @@ export default function OpportunitiesTracker() {
           </span>
           <button
             onClick={() => setConfirmAction({ type: "accepted", label: "accept" })}
+            aria-label="Accept selected opportunities"
             className="text-xs px-2.5 py-1 font-medium"
             style={{
               background: "var(--success-muted)",
@@ -463,6 +464,7 @@ export default function OpportunitiesTracker() {
           </button>
           <button
             onClick={() => setConfirmAction({ type: "dismissed", label: "dismiss" })}
+            aria-label="Dismiss selected opportunities"
             className="text-xs px-2.5 py-1 font-medium"
             style={{
               background: "var(--border-subtle)",
@@ -476,6 +478,7 @@ export default function OpportunitiesTracker() {
           </button>
           <button
             onClick={() => setConfirmAction({ type: "delete", label: "delete" })}
+            aria-label="Delete selected opportunities"
             className="text-xs px-2.5 py-1 font-medium"
             style={{
               background: "var(--danger-muted)",
@@ -491,7 +494,7 @@ export default function OpportunitiesTracker() {
       )}
 
       {isLoading ? (
-        <p className="text-sm" style={{ color: "var(--text-muted)" }}>Loading...</p>
+        <p className="text-sm" role="status" style={{ color: "var(--text-muted)" }}>Loading...</p>
       ) : !opportunities?.length ? (
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>No opportunities found.</p>
       ) : (

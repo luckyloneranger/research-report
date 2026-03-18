@@ -77,6 +77,7 @@ export default function KeyboardShortcutsHelp({ open, onClose }: KeyboardShortcu
         <div className="flex justify-end mt-5">
           <button
             onClick={onClose}
+            aria-label="Close keyboard shortcuts"
             className="px-3 py-1.5 text-xs font-medium"
             style={{
               background: "var(--border-subtle)",

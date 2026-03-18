@@ -219,7 +219,7 @@ export default function ResearchLauncher() {
       </h2>
 
       {isLoading ? (
-        <p className="text-sm" style={{ color: "var(--text-muted)" }}>Loading...</p>
+        <p className="text-sm" role="status" style={{ color: "var(--text-muted)" }}>Loading...</p>
       ) : !jobs?.length ? (
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>No research jobs yet.</p>
       ) : (
@@ -277,6 +277,7 @@ export default function ResearchLauncher() {
                       });
                     }}
                     className="text-xs px-2 py-0.5 font-medium transition-opacity duration-100"
+                    aria-label="Retry research"
                     style={{
                       background: "var(--warning-muted)",
                       color: "var(--warning)",
@@ -298,6 +299,7 @@ export default function ResearchLauncher() {
                       toast.success("Form pre-filled — edit and re-run");
                     }}
                     className="text-xs px-2 py-0.5 font-medium transition-opacity duration-100"
+                    aria-label="Re-run research"
                     style={{
                       background: "var(--border-subtle)",
                       color: "var(--text-muted)",

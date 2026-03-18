@@ -114,6 +114,7 @@ export default function OpportunityDetailPanel({ opportunity, onClose }: Opportu
           </div>
           <button
             onClick={onClose}
+            aria-label="Close detail panel"
             className="shrink-0 text-sm"
             style={{
               color: "var(--text-muted)",
