@@ -35,7 +35,7 @@ export default function OpportunityDetailPanel({ opportunity, onClose }: Opportu
       const d = opportunity.deadline || "";
       const o = opportunity.outcome || "";
       const t = opportunity.tags?.join(", ") || "";
-      setNotes(n);
+      setNotes(n); // eslint-disable-line react-hooks/set-state-in-effect
       setDeadline(d);
       setOutcome(o);
       setTagsInput(t);

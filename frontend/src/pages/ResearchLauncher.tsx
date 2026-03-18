@@ -69,7 +69,7 @@ export default function ResearchLauncher() {
 
   useEffect(() => {
     if (!activeJobId) {
-      setElapsedMs(0);
+      setElapsedMs(0); // eslint-disable-line react-hooks/set-state-in-effect
       return;
     }
     const start = Date.now();

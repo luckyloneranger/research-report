@@ -93,7 +93,7 @@ export default function OpportunitiesTracker() {
   const [newReportId, setNewReportId] = useState("");
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
-  const [focusedRowIdx, setFocusedRowIdx] = useState<number>(-1);
+  const [, setFocusedRowIdx] = useState<number>(-1);
 
   const tbodyRef = useRef<HTMLTableSectionElement>(null);
   const categoryRef = useRef<HTMLInputElement>(null);

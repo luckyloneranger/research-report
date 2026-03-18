@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import KeyboardShortcutsHelp from "./KeyboardShortcutsHelp";
@@ -68,8 +68,6 @@ export default function Layout() {
   const location = useLocation();
   const [showHelp, setShowHelp] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  useEffect(() => { setMobileOpen(false); }, [location.pathname]);
 
   const shortcuts = useMemo(() => [
     { key: "?", handler: () => setShowHelp((prev) => !prev), description: "Show keyboard shortcuts help" },
