@@ -1,13 +1,13 @@
 import { useRef, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useReports, useDeleteReport } from "../hooks/useReports";
-import { statusStyle } from "../utils/status";
 import { api } from "../api/client";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../components/ConfirmDialog";
 import toast from "react-hot-toast";
 import { SkeletonCard } from "../components/Skeleton";
+import StatusBadge from "../components/StatusBadge";
 import { useState } from "react";
 
 const SORT_OPTIONS = [
@@ -243,12 +243,7 @@ export default function ReportList() {
                   >
                     Delete
                   </button>
-                  <span
-                    className="text-xs font-medium px-2 py-0.5 shrink-0"
-                    style={{ borderRadius: 4, ...statusStyle(report.status) }}
-                  >
-                    {report.status}
-                  </span>
+                  <StatusBadge status={report.status} className="shrink-0" />
                 </div>
               </div>
             ))}
