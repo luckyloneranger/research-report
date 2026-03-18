@@ -1,9 +1,11 @@
 import json
+import re
 
 from google import genai
 from google.genai import types
 
 from app.config import settings
+from app.schemas.llm_output import LLMReportOutput
 
 REPORT_PROMPT = """You are a research analyst. Given the following raw research text, produce a structured JSON report.
 
@@ -40,16 +42,27 @@ class ReportGeneratorService:
         self.api_key = api_key or settings.gemini_api_key
         self._client = genai.Client(api_key=self.api_key)
 
-    async def generate_report(self, raw_text: str, topic: str) -> dict:
-        return await self._structure_with_llm(raw_text, topic)
+    def generate_report(self, raw_text: str, topic: str) -> dict:
+        return self._structure_with_llm(raw_text, topic)
 
-    async def _structure_with_llm(self, raw_text: str, topic: str) -> dict:
+    def _structure_with_llm(self, raw_text: str, topic: str) -> dict:
         prompt = REPORT_PROMPT.format(topic=topic, raw_text=raw_text)
         response = self._client.models.generate_content(
-            model="gemini-2.5-flash",
+            model=settings.report_model,
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
             ),
         )
-        return json.loads(response.text)
+        parsed = self._parse_json(response.text)
+        validated = LLMReportOutput(**parsed)
+        return validated.model_dump()
+
+    @staticmethod
+    def _parse_json(text: str) -> dict:
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            # Fix invalid escape sequences from LLM output
+            fixed = re.sub(r'(?<!\\)\\(?!["\\/bfnrtu])', r'\\\\', text)
+            return json.loads(fixed)

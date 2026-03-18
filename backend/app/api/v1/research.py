@@ -8,7 +8,6 @@ from app.db import get_db
 from app.models.research_job import ResearchJob, ResearchJobStatus
 from app.schemas.research_job import (
     ResearchJobCreate,
-    ResearchJobPlanApproval,
     ResearchJobResponse,
 )
 from app.tasks.research import run_deep_research
@@ -50,26 +49,6 @@ async def get_research_job(
     if not job:
         raise HTTPException(status_code=404, detail="Research job not found")
     return job
-
-
-@router.post("/{job_id}/approve-plan")
-async def approve_research_plan(
-    job_id: UUID,
-    data: ResearchJobPlanApproval,
-    db: AsyncSession = Depends(get_db),
-):
-    job = await db.get(ResearchJob, job_id)
-    if not job:
-        raise HTTPException(status_code=404, detail="Research job not found")
-    if job.status != ResearchJobStatus.plan_review:
-        raise HTTPException(status_code=400, detail="Job is not in plan review state")
-
-    if data.approved:
-        job.status = ResearchJobStatus.researching
-        await db.commit()
-        return {"message": "Plan approved, research starting"}
-    else:
-        return {"message": "Plan adjustments noted"}
 
 
 @router.post("/{job_id}/retry")

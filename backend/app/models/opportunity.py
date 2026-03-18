@@ -46,6 +46,8 @@ class Opportunity(Base):
         Enum(OpportunityStatus), default=OpportunityStatus.suggested
     )
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    outcome: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

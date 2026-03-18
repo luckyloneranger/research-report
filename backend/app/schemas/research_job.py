@@ -18,12 +18,10 @@ class ResearchJobResponse(BaseModel):
     status: ResearchJobStatus
     research_plan: dict | None
     error: str | None
+    celery_task_id: str | None = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
     model_config = {"from_attributes": True}
-
-
-class ResearchJobPlanApproval(BaseModel):
-    approved: bool
-    adjustments: str | None = None

@@ -43,4 +43,6 @@ class Report(Base):
     )
 
     research_job: Mapped["ResearchJob"] = relationship(back_populates="report")
-    opportunities: Mapped[list["Opportunity"]] = relationship(back_populates="report")
+    opportunities: Mapped[list["Opportunity"]] = relationship(
+        back_populates="report", cascade="all, delete-orphan"
+    )

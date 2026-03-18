@@ -9,7 +9,7 @@ class GeminiResearchService:
         self._client = genai.Client(api_key=self.api_key)
         self.agent = settings.gemini_agent
 
-    async def start_research(self, topic: str, context: str | None = None) -> dict:
+    def start_research(self, topic: str, context: str | None = None) -> dict:
         prompt = topic
         if context:
             prompt = f"{topic}\n\nAdditional context: {context}"
@@ -24,7 +24,7 @@ class GeminiResearchService:
             "status": interaction.status,
         }
 
-    async def poll_status(self, interaction_id: str) -> dict:
+    def poll_status(self, interaction_id: str) -> dict:
         interaction = self._client.interactions.get(interaction_id)
         result = {"status": interaction.status}
 

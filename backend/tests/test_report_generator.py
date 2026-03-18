@@ -1,16 +1,10 @@
-import pytest
 from unittest.mock import MagicMock, patch
 
 from app.services.report_generator import ReportGeneratorService
 
 
-@pytest.fixture
-def service():
-    return ReportGeneratorService()
-
-
-@pytest.mark.asyncio
-async def test_generate_report(service):
+def test_generate_report():
+    service = ReportGeneratorService()
     raw_text = """# Research Report: AI Trends
 
 ## Key Findings
@@ -43,7 +37,7 @@ AI technology is advancing at an unprecedented rate.
                 }
             ],
         }
-        result = await service.generate_report(raw_text, "AI Trends")
+        result = service.generate_report(raw_text, "AI Trends")
 
     assert result["title"] == "AI Trends Research Report"
     assert len(result["highlighted_opportunities"]) == 1
