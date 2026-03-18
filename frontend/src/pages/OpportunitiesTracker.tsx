@@ -16,6 +16,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import OpportunityDetailPanel from "../components/OpportunityDetailPanel";
 import toast from "react-hot-toast";
 import { SkeletonTableRow } from "../components/Skeleton";
+import Highlight from "../components/Highlight";
 
 const STATUS_OPTIONS = ["suggested", "accepted", "dismissed", "in_progress", "acted_on"];
 const IMPACT_OPTIONS = ["low", "medium", "high"];
@@ -91,6 +92,9 @@ export default function OpportunitiesTracker() {
   const [newReportId, setNewReportId] = useState("");
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
+  const [focusedRowIdx, setFocusedRowIdx] = useState<number>(-1);
+
+  const tbodyRef = useRef<HTMLTableSectionElement>(null);
   const categoryRef = useRef<HTMLInputElement>(null);
 
   const shortcuts = useMemo(() => [
@@ -215,6 +219,48 @@ export default function OpportunitiesTracker() {
         onError: () => toast.error("Failed to create opportunity"),
       }
     );
+  };
+
+  const handleTableKeyDown = (e: React.KeyboardEvent, idx: number, opp: Opportunity) => {
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        if (opportunities && idx < opportunities.length - 1) {
+          setFocusedRowIdx(idx + 1);
+          const nextRow = tbodyRef.current?.children[idx + 1] as HTMLElement;
+          nextRow?.focus();
+        }
+        break;
+      case "ArrowUp":
+        e.preventDefault();
+        if (idx > 0) {
+          setFocusedRowIdx(idx - 1);
+          const prevRow = tbodyRef.current?.children[idx - 1] as HTMLElement;
+          prevRow?.focus();
+        }
+        break;
+      case "Enter":
+        e.preventDefault();
+        setSelectedOpportunity(opp);
+        break;
+      case " ":
+        e.preventDefault();
+        toggleSelect(opp.id);
+        break;
+      case "Home":
+        e.preventDefault();
+        setFocusedRowIdx(0);
+        (tbodyRef.current?.children[0] as HTMLElement)?.focus();
+        break;
+      case "End":
+        e.preventDefault();
+        if (opportunities) {
+          const lastIdx = opportunities.length - 1;
+          setFocusedRowIdx(lastIdx);
+          (tbodyRef.current?.children[lastIdx] as HTMLElement)?.focus();
+        }
+        break;
+    }
   };
 
   const selectStyle: React.CSSProperties = {
@@ -570,15 +616,23 @@ export default function OpportunitiesTracker() {
                   />
                 </tr>
               </thead>
-              <tbody>
-                {opportunities.map((opp) => {
+              <tbody ref={tbodyRef}>
+                {opportunities.map((opp, idx) => {
                   const similarCount = findSimilar(opp, opportunities);
                   return (
                     <tr
                       key={opp.id}
+                      tabIndex={0}
+                      role="row"
                       className="transition-colors duration-100"
-                      style={{ borderBottom: "1px solid var(--border)", cursor: "pointer" }}
+                      style={{
+                        borderBottom: "1px solid var(--border)",
+                        cursor: "pointer",
+                        outline: "none",
+                      }}
                       onClick={() => setSelectedOpportunity(opp)}
+                      onKeyDown={(e) => handleTableKeyDown(e, idx, opp)}
+                      onFocus={() => setFocusedRowIdx(idx)}
                       onMouseEnter={(e) =>
                         (e.currentTarget.style.background = "var(--surface)")
                       }
@@ -600,7 +654,7 @@ export default function OpportunitiesTracker() {
                             className="font-medium truncate"
                             style={{ color: "var(--text-strong)" }}
                           >
-                            {opp.title}
+                            <Highlight text={opp.title} query={categoryFilter} />
                           </p>
                           {similarCount > 0 && (
                             <span
