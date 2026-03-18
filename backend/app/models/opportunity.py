@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, Float, ForeignKey, Text, func
+from sqlalchemy import JSON, DateTime, Enum, Float, ForeignKey, Text, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -39,7 +39,9 @@ class Opportunity(Base):
     impact: Mapped[OpportunityImpact | None] = mapped_column(
         Enum(OpportunityImpact), nullable=True
     )
-    tags: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
+    tags: Mapped[list[str] | None] = mapped_column(
+        ARRAY(Text).with_variant(JSON, "sqlite"), nullable=True
+    )
     status: Mapped[OpportunityStatus] = mapped_column(
         Enum(OpportunityStatus), default=OpportunityStatus.suggested
     )
