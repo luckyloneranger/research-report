@@ -1,15 +1,16 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
+import type { Report, ReportUpdate } from "../types";
 
 export function useReports(params?: Record<string, string>) {
-  return useQuery({
+  return useQuery<Report[]>({
     queryKey: ["reports", params],
     queryFn: () => api.listReports(params),
   });
 }
 
 export function useReport(id: string) {
-  return useQuery({
+  return useQuery<Report>({
     queryKey: ["reports", id],
     queryFn: () => api.getReport(id),
     enabled: !!id,
@@ -19,10 +20,18 @@ export function useReport(id: string) {
 export function useUpdateReport(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: any) => api.updateReport(id, data),
+    mutationFn: (data: ReportUpdate) => api.updateReport(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["reports", id] });
       queryClient.invalidateQueries({ queryKey: ["reports"] });
     },
+  });
+}
+
+export function useDeleteReport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.deleteReport(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["reports"] }),
   });
 }

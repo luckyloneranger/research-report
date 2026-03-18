@@ -22,112 +22,197 @@ export default function ReportView() {
       queryClient.invalidateQueries({ queryKey: ["opportunities"] }),
   });
 
-  if (isLoading) return <p className="text-gray-500">Loading report...</p>;
-  if (!report) return <p className="text-red-500">Report not found.</p>;
+  if (isLoading)
+    return <p className="text-sm" style={{ color: "var(--text-muted)" }}>Loading report...</p>;
+  if (!report)
+    return <p className="text-sm" style={{ color: "var(--danger)" }}>Report not found.</p>;
 
   const sections = report.content?.sections || [];
   const sources = report.content?.sources || [];
 
   return (
-    <div className="space-y-8">
-      <div className="flex justify-between items-start">
+    <div>
+      <div className="flex items-center justify-between mb-6">
         <div>
-          <Link to="/reports" className="text-blue-600 hover:underline text-sm">
-            Back to Reports
+          <Link
+            to="/reports"
+            className="text-xs transition-colors duration-100"
+            style={{ color: "var(--text-muted)" }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = "var(--primary)")}
+            onMouseLeave={(e) => (e.currentTarget.style.color = "var(--text-muted)")}
+          >
+            Reports
           </Link>
-          <h1 className="text-3xl font-bold text-gray-900 mt-2">
+          <h1
+            className="text-lg font-semibold mt-1"
+            style={{ color: "var(--text-strong)" }}
+          >
             {report.title}
           </h1>
         </div>
         {report.status === "draft" && (
           <button
             onClick={() => updateReport.mutate({ status: "reviewed" })}
-            className="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700"
+            className="px-3 py-1.5 text-xs font-medium transition-opacity duration-100"
+            style={{
+              background: "var(--success)",
+              color: "#0d1117",
+              borderRadius: 6,
+              border: "none",
+              cursor: "pointer",
+            }}
           >
-            Mark as Reviewed
+            Mark reviewed
           </button>
         )}
       </div>
 
       {report.summary && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-          <h2 className="font-semibold text-blue-900">Executive Summary</h2>
-          <p className="mt-2 text-blue-800">{report.summary}</p>
+        <div
+          className="border px-5 py-4 mb-6"
+          style={{
+            background: "var(--primary-muted)",
+            borderColor: "var(--primary)",
+            borderRadius: 8,
+            borderLeftWidth: 3,
+          }}
+        >
+          <p className="text-sm leading-relaxed" style={{ color: "var(--text)" }}>
+            {report.summary}
+          </p>
         </div>
       )}
 
       {sections.map((section: any, i: number) => (
-        <div key={i} className="bg-white p-6 rounded-lg shadow">
-          <h2 className="text-xl font-semibold text-gray-900">
+        <div
+          key={i}
+          className="border px-5 py-4 mb-4"
+          style={{
+            background: "var(--surface)",
+            borderColor: "var(--border)",
+            borderRadius: 8,
+          }}
+        >
+          <h2
+            className="text-sm font-semibold mb-3"
+            style={{ color: "var(--text-strong)" }}
+          >
             {section.heading}
           </h2>
-          <div className="mt-3 text-gray-700 whitespace-pre-wrap">
+          <div
+            className="text-sm leading-relaxed whitespace-pre-wrap"
+            style={{ color: "var(--text)" }}
+          >
             {section.content}
           </div>
         </div>
       ))}
 
       {opportunities && opportunities.length > 0 && (
-        <div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">
-            Highlighted Opportunities
+        <div className="mt-8">
+          <h2
+            className="text-sm font-medium mb-3"
+            style={{ color: "var(--text-muted)" }}
+          >
+            Opportunities ({opportunities.length})
           </h2>
-          <div className="grid gap-4">
-            {opportunities.map((opp: any) => (
+          <div
+            className="border overflow-hidden"
+            style={{ borderColor: "var(--border)", borderRadius: 8 }}
+          >
+            {opportunities.map((opp: any, i: number) => (
               <div
                 key={opp.id}
-                className="bg-amber-50 border border-amber-200 rounded-lg p-4"
+                className="px-5 py-4"
+                style={{
+                  background: "var(--surface)",
+                  borderBottom: i < opportunities.length - 1 ? "1px solid var(--border)" : "none",
+                }}
               >
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h3 className="font-semibold text-amber-900">{opp.title}</h3>
-                    <p className="mt-1 text-amber-800">{opp.description}</p>
-                    <div className="mt-2 flex gap-2">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1 min-w-0">
+                    <p
+                      className="text-sm font-medium"
+                      style={{ color: "var(--text-strong)" }}
+                    >
+                      {opp.title}
+                    </p>
+                    <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>
+                      {opp.description}
+                    </p>
+                    <div className="flex items-center gap-3 mt-2">
                       {opp.category && (
-                        <span className="text-xs bg-amber-200 text-amber-900 px-2 py-1 rounded">
+                        <span
+                          className="text-xs px-1.5 py-0.5"
+                          style={{
+                            background: "var(--border-subtle)",
+                            color: "var(--text-muted)",
+                            borderRadius: 4,
+                          }}
+                        >
                           {opp.category}
                         </span>
                       )}
-                      {opp.confidence && (
-                        <span className="text-xs bg-gray-200 text-gray-700 px-2 py-1 rounded">
-                          {Math.round(opp.confidence * 100)}% confidence
-                        </span>
+                      {opp.confidence != null && (
+                        <div className="flex items-center gap-1.5">
+                          <div
+                            className="h-1.5 rounded-sm overflow-hidden"
+                            style={{ width: 48, background: "var(--border)" }}
+                          >
+                            <div
+                              className="h-full rounded-sm"
+                              style={{
+                                width: `${Math.round(opp.confidence * 100)}%`,
+                                background: "var(--primary)",
+                              }}
+                            />
+                          </div>
+                          <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                            {Math.round(opp.confidence * 100)}%
+                          </span>
+                        </div>
                       )}
                       {opp.impact && (
-                        <span className="text-xs bg-gray-200 text-gray-700 px-2 py-1 rounded">
-                          {opp.impact} impact
+                        <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                          {opp.impact}
                         </span>
                       )}
                     </div>
                   </div>
-                  <div className="flex gap-2">
-                    {opp.status === "suggested" && (
-                      <>
-                        <button
-                          onClick={() =>
-                            updateOpp.mutate({
-                              oppId: opp.id,
-                              data: { status: "accepted" },
-                            })
-                          }
-                          className="text-xs bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700"
-                        >
-                          Accept
-                        </button>
-                        <button
-                          onClick={() =>
-                            updateOpp.mutate({
-                              oppId: opp.id,
-                              data: { status: "dismissed" },
-                            })
-                          }
-                          className="text-xs bg-gray-400 text-white px-3 py-1 rounded hover:bg-gray-500"
-                        >
-                          Dismiss
-                        </button>
-                      </>
-                    )}
-                  </div>
+                  {opp.status === "suggested" && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        onClick={() =>
+                          updateOpp.mutate({ oppId: opp.id, data: { status: "accepted" } })
+                        }
+                        className="text-xs px-2.5 py-1 font-medium"
+                        style={{
+                          background: "var(--success-muted)",
+                          color: "var(--success)",
+                          borderRadius: 4,
+                          border: "none",
+                          cursor: "pointer",
+                        }}
+                      >
+                        Accept
+                      </button>
+                      <button
+                        onClick={() =>
+                          updateOpp.mutate({ oppId: opp.id, data: { status: "dismissed" } })
+                        }
+                        className="text-xs px-2.5 py-1 font-medium"
+                        style={{
+                          background: "var(--border-subtle)",
+                          color: "var(--text-muted)",
+                          borderRadius: 4,
+                          border: "none",
+                          cursor: "pointer",
+                        }}
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -136,13 +221,43 @@ export default function ReportView() {
       )}
 
       {sources.length > 0 && (
-        <div className="bg-white p-6 rounded-lg shadow">
-          <h2 className="text-xl font-semibold text-gray-900">Sources</h2>
-          <ul className="mt-3 list-disc list-inside text-gray-700">
-            {sources.map((source: string, i: number) => (
-              <li key={i}>{source}</li>
-            ))}
-          </ul>
+        <div className="mt-8">
+          <h2
+            className="text-sm font-medium mb-3"
+            style={{ color: "var(--text-muted)" }}
+          >
+            Sources ({sources.length})
+          </h2>
+          <div
+            className="border px-5 py-4"
+            style={{
+              background: "var(--surface)",
+              borderColor: "var(--border)",
+              borderRadius: 8,
+            }}
+          >
+            <ul className="space-y-1.5">
+              {sources.map((source: string, i: number) => (
+                <li key={i} className="text-sm truncate" style={{ color: "var(--text-muted)" }}>
+                  {source.startsWith("http") ? (
+                    <a
+                      href={source}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="transition-colors duration-100"
+                      style={{ color: "var(--primary)" }}
+                      onMouseEnter={(e) => (e.currentTarget.style.color = "var(--secondary)")}
+                      onMouseLeave={(e) => (e.currentTarget.style.color = "var(--primary)")}
+                    >
+                      {source}
+                    </a>
+                  ) : (
+                    source
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
     </div>

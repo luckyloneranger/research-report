@@ -1,3 +1,13 @@
+import type {
+  ResearchJob,
+  Report,
+  ReportUpdate,
+  Opportunity,
+  OpportunityCreate,
+  OpportunityUpdate,
+  BulkUpdateRequest,
+} from "../types";
+
 const API_URL = import.meta.env.VITE_API_URL;
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
@@ -6,7 +16,14 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     ...options,
   });
   if (!response.ok) {
-    throw new Error(`API error: ${response.status}`);
+    let message = `API error: ${response.status}`;
+    try {
+      const body = await response.json();
+      if (body.detail) message = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+    } catch {
+      // ignore parse errors
+    }
+    throw new Error(message);
   }
   return response.json();
 }
@@ -14,33 +31,52 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 export const api = {
   // Research
   createResearch: (data: { topic: string; context?: string }) =>
-    request<any>("/research/", { method: "POST", body: JSON.stringify(data) }),
-  listResearch: () => request<any[]>("/research/"),
-  getResearch: (id: string) => request<any>(`/research/${id}`),
+    request<ResearchJob>("/research/", { method: "POST", body: JSON.stringify(data) }),
+  listResearch: () => request<ResearchJob[]>("/research/"),
+  getResearch: (id: string) => request<ResearchJob>(`/research/${id}`),
   retryResearch: (id: string) =>
-    request<any>(`/research/${id}/retry`, { method: "POST" }),
+    request<ResearchJob>(`/research/${id}/retry`, { method: "POST" }),
+  deleteResearch: (id: string) =>
+    request<void>(`/research/${id}`, { method: "DELETE" }),
 
   // Reports
   listReports: (params?: Record<string, string>) => {
     const query = params ? `?${new URLSearchParams(params)}` : "";
-    return request<any[]>(`/reports/${query}`);
+    return request<Report[]>(`/reports/${query}`);
   },
-  getReport: (id: string) => request<any>(`/reports/${id}`),
-  updateReport: (id: string, data: any) =>
-    request<any>(`/reports/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  getReport: (id: string) => request<Report>(`/reports/${id}`),
+  updateReport: (id: string, data: ReportUpdate) =>
+    request<Report>(`/reports/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  deleteReport: (id: string) =>
+    request<void>(`/reports/${id}`, { method: "DELETE" }),
+  exportReport: async (id: string, format: string = "md") => {
+    const response = await fetch(`${API_URL}/reports/${id}/export?format=${format}`);
+    if (!response.ok) throw new Error(`Export error: ${response.status}`);
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `report.${format}`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
 
   // Opportunities
   listOpportunities: (params?: Record<string, string>) => {
     const query = params ? `?${new URLSearchParams(params)}` : "";
-    return request<any[]>(`/opportunities/${query}`);
+    return request<Opportunity[]>(`/opportunities/${query}`);
   },
-  getOpportunity: (id: string) => request<any>(`/opportunities/${id}`),
-  updateOpportunity: (id: string, data: any) =>
-    request<any>(`/opportunities/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
-  bulkUpdateOpportunities: (ids: string[], data: any) =>
-    request<any>("/opportunities/bulk-update", {
+  getOpportunity: (id: string) => request<Opportunity>(`/opportunities/${id}`),
+  createOpportunity: (data: OpportunityCreate) =>
+    request<Opportunity>("/opportunities/", { method: "POST", body: JSON.stringify(data) }),
+  updateOpportunity: (id: string, data: OpportunityUpdate) =>
+    request<Opportunity>(`/opportunities/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  deleteOpportunity: (id: string) =>
+    request<void>(`/opportunities/${id}`, { method: "DELETE" }),
+  bulkUpdateOpportunities: (data: BulkUpdateRequest) =>
+    request<Opportunity[]>("/opportunities/bulk-update", {
       method: "POST",
-      body: JSON.stringify({ opp_ids: ids, ...data }),
+      body: JSON.stringify(data),
     }),
 
   // SSE

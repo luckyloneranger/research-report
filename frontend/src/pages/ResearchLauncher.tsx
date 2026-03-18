@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { useResearchJobs, useCreateResearch } from "../hooks/useResearchJobs";
 import { api } from "../api/client";
+import { Link } from "react-router-dom";
+import { statusStyle } from "../utils/status";
 
 export default function ResearchLauncher() {
   const [topic, setTopic] = useState("");
@@ -40,40 +42,53 @@ export default function ResearchLauncher() {
     return () => eventSource.close();
   }, [activeJobId]);
 
-  const statusColor = (status: string) => {
-    const colors: Record<string, string> = {
-      pending: "bg-yellow-100 text-yellow-800",
-      researching: "bg-blue-100 text-blue-800",
-      generating: "bg-purple-100 text-purple-800",
-      reviewing: "bg-green-100 text-green-800",
-      completed: "bg-green-200 text-green-900",
-      failed: "bg-red-100 text-red-800",
-    };
-    return colors[status] || "bg-gray-100 text-gray-800";
-  };
-
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Research Launcher</h1>
-        <p className="mt-1 text-gray-600">
-          Start a new deep research investigation on any topic.
-        </p>
-      </div>
+    <div>
+      <h1
+        className="text-lg font-semibold mb-6"
+        style={{ color: "var(--text-strong)" }}
+      >
+        New research
+      </h1>
 
-      <form onSubmit={handleSubmit} className="bg-white p-6 rounded-lg shadow space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700">Topic</label>
+      <form
+        onSubmit={handleSubmit}
+        className="border p-5 mb-8"
+        style={{
+          background: "var(--surface)",
+          borderColor: "var(--border)",
+          borderRadius: 8,
+        }}
+      >
+        <div className="mb-4">
+          <label
+            className="block text-sm mb-2 font-medium"
+            style={{ color: "var(--text-muted)" }}
+          >
+            Topic
+          </label>
           <input
             type="text"
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             placeholder="e.g., AI agent frameworks comparison 2026"
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-3 border"
+            className="w-full px-3 py-2 border text-sm"
+            style={{
+              background: "var(--bg)",
+              borderColor: "var(--border)",
+              borderRadius: 6,
+              color: "var(--text-strong)",
+              outline: "none",
+            }}
+            onFocus={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
+            onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
           />
         </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700">
+        <div className="mb-4">
+          <label
+            className="block text-sm mb-2 font-medium"
+            style={{ color: "var(--text-muted)" }}
+          >
             Context (optional)
           </label>
           <textarea
@@ -81,53 +96,105 @@ export default function ResearchLauncher() {
             onChange={(e) => setContext(e.target.value)}
             placeholder="Focus areas, constraints, specific angles..."
             rows={3}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 p-3 border"
+            className="w-full px-3 py-2 border text-sm resize-none"
+            style={{
+              background: "var(--bg)",
+              borderColor: "var(--border)",
+              borderRadius: 6,
+              color: "var(--text-strong)",
+              outline: "none",
+            }}
+            onFocus={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
+            onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
           />
         </div>
         <button
           type="submit"
           disabled={createResearch.isPending || !topic.trim()}
-          className="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 disabled:opacity-50"
+          className="px-4 py-2 text-sm font-medium transition-opacity duration-100 disabled:opacity-40"
+          style={{
+            background: "var(--primary)",
+            color: "#0d1117",
+            borderRadius: 6,
+            border: "none",
+            cursor: createResearch.isPending || !topic.trim() ? "default" : "pointer",
+          }}
         >
-          {createResearch.isPending ? "Starting..." : "Start Research"}
+          {createResearch.isPending ? "Starting..." : "Start research"}
         </button>
       </form>
 
       {liveStatus && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-          <p className="text-blue-800">
-            Research in progress: <strong>{liveStatus}</strong>
-          </p>
+        <div
+          className="flex items-center gap-3 px-4 py-3 mb-6 border text-sm"
+          style={{
+            background: "var(--primary-muted)",
+            borderColor: "var(--primary)",
+            borderRadius: 6,
+            color: "var(--primary)",
+          }}
+        >
+          <span
+            className="inline-block w-2 h-2 rounded-full animate-pulse"
+            style={{ background: "var(--primary)" }}
+          />
+          Research in progress: {liveStatus}
         </div>
       )}
 
-      <div>
-        <h2 className="text-lg font-semibold text-gray-900 mb-4">Recent Research</h2>
-        {isLoading ? (
-          <p className="text-gray-500">Loading...</p>
-        ) : (
-          <div className="space-y-3">
-            {jobs?.map((job: any) => (
-              <div
-                key={job.id}
-                className="bg-white p-4 rounded-lg shadow flex items-center justify-between"
-              >
-                <div>
-                  <p className="font-medium text-gray-900">{job.topic}</p>
-                  <p className="text-sm text-gray-500">
-                    {new Date(job.created_at).toLocaleDateString()}
-                  </p>
-                </div>
-                <span
-                  className={`px-3 py-1 rounded-full text-xs font-medium ${statusColor(job.status)}`}
+      <h2
+        className="text-sm font-medium mb-3"
+        style={{ color: "var(--text-muted)" }}
+      >
+        Recent research
+      </h2>
+
+      {isLoading ? (
+        <p className="text-sm" style={{ color: "var(--text-muted)" }}>Loading...</p>
+      ) : !jobs?.length ? (
+        <p className="text-sm" style={{ color: "var(--text-muted)" }}>No research jobs yet.</p>
+      ) : (
+        <div
+          className="border overflow-hidden"
+          style={{ borderColor: "var(--border)", borderRadius: 8 }}
+        >
+          {jobs.map((job: any, i: number) => (
+            <Link
+              key={job.id}
+              to={job.status === "completed" || job.status === "reviewing" ? `/reports` : "#"}
+              className="flex items-center justify-between px-4 py-3 transition-colors duration-100"
+              style={{
+                borderBottom: i < jobs.length - 1 ? "1px solid var(--border)" : "none",
+                background: "var(--surface)",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-raised)")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "var(--surface)")}
+            >
+              <div className="flex-1 min-w-0 mr-4">
+                <p
+                  className="text-sm font-medium truncate"
+                  style={{ color: "var(--text-strong)" }}
                 >
-                  {job.status}
-                </span>
+                  {job.topic}
+                </p>
+                <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  {new Date(job.created_at).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                </p>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
+              <span
+                className="text-xs font-medium px-2 py-0.5 shrink-0"
+                style={{ borderRadius: 4, ...statusStyle(job.status) }}
+              >
+                {job.status}
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

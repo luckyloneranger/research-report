@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useOpportunities, useUpdateOpportunity } from "../hooks/useOpportunities";
 import { Link } from "react-router-dom";
+import { statusStyle } from "../utils/status";
+import type { OpportunityStatus } from "../types";
 
 const STATUS_OPTIONS = ["suggested", "accepted", "dismissed", "in_progress", "acted_on"];
 const IMPACT_OPTIONS = ["low", "medium", "high"];
@@ -20,27 +22,29 @@ export default function OpportunitiesTracker() {
   );
   const updateOpp = useUpdateOpportunity();
 
-  const confidenceBar = (confidence: number) => {
-    const width = Math.round(confidence * 100);
-    return (
-      <div className="w-24 bg-gray-200 rounded-full h-2">
-        <div
-          className="bg-blue-600 h-2 rounded-full"
-          style={{ width: `${width}%` }}
-        />
-      </div>
-    );
+  const selectStyle: React.CSSProperties = {
+    background: "var(--surface)",
+    borderColor: "var(--border)",
+    color: "var(--text)",
+    borderRadius: 6,
+    outline: "none",
   };
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">Opportunities Tracker</h1>
+    <div>
+      <h1
+        className="text-lg font-semibold mb-6"
+        style={{ color: "var(--text-strong)" }}
+      >
+        Opportunities
+      </h1>
 
-      <div className="flex gap-4 flex-wrap">
+      <div className="flex items-center gap-3 mb-6">
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="border rounded-md px-3 py-2 text-sm"
+          className="border px-2.5 py-1.5 text-sm"
+          style={selectStyle}
         >
           <option value="">All statuses</option>
           {STATUS_OPTIONS.map((s) => (
@@ -50,7 +54,8 @@ export default function OpportunitiesTracker() {
         <select
           value={impactFilter}
           onChange={(e) => setImpactFilter(e.target.value)}
-          className="border rounded-md px-3 py-2 text-sm"
+          className="border px-2.5 py-1.5 text-sm"
+          style={selectStyle}
         >
           <option value="">All impacts</option>
           {IMPACT_OPTIONS.map((s) => (
@@ -62,69 +67,106 @@ export default function OpportunitiesTracker() {
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
           placeholder="Filter by category..."
-          className="border rounded-md px-3 py-2 text-sm"
+          className="border px-2.5 py-1.5 text-sm"
+          style={{
+            ...selectStyle,
+            minWidth: 180,
+          }}
+          onFocus={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
+          onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
         />
       </div>
 
       {isLoading ? (
-        <p className="text-gray-500">Loading opportunities...</p>
-      ) : opportunities?.length === 0 ? (
-        <p className="text-gray-500">No opportunities found.</p>
+        <p className="text-sm" style={{ color: "var(--text-muted)" }}>Loading...</p>
+      ) : !opportunities?.length ? (
+        <p className="text-sm" style={{ color: "var(--text-muted)" }}>No opportunities found.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="min-w-full bg-white rounded-lg shadow">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  Title
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  Category
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  Confidence
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  Impact
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  Status
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  Actions
-                </th>
+          <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
+            <thead>
+              <tr style={{ borderBottom: "1px solid var(--border)" }}>
+                {["Title", "Category", "Confidence", "Impact", "Status", ""].map((h) => (
+                  <th
+                    key={h}
+                    className="text-left px-4 py-2.5 text-xs font-medium"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    {h}
+                  </th>
+                ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200">
-              {opportunities?.map((opp: any) => (
-                <tr key={opp.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3">
-                    <div>
-                      <p className="font-medium text-gray-900">{opp.title}</p>
-                      <p className="text-sm text-gray-500 line-clamp-1">
-                        {opp.description}
-                      </p>
-                    </div>
+            <tbody>
+              {opportunities.map((opp: any) => (
+                <tr
+                  key={opp.id}
+                  className="transition-colors duration-100"
+                  style={{ borderBottom: "1px solid var(--border)" }}
+                  onMouseEnter={(e) =>
+                    (e.currentTarget.style.background = "var(--surface)")
+                  }
+                  onMouseLeave={(e) =>
+                    (e.currentTarget.style.background = "transparent")
+                  }
+                >
+                  <td className="px-4 py-3" style={{ maxWidth: 320 }}>
+                    <p
+                      className="font-medium truncate"
+                      style={{ color: "var(--text-strong)" }}
+                    >
+                      {opp.title}
+                    </p>
+                    <p
+                      className="text-xs mt-0.5 truncate"
+                      style={{ color: "var(--text-muted)" }}
+                    >
+                      {opp.description}
+                    </p>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded">
-                      {opp.category || "\u2014"}
-                    </span>
+                    {opp.category ? (
+                      <span
+                        className="text-xs px-1.5 py-0.5"
+                        style={{
+                          background: "var(--border-subtle)",
+                          color: "var(--text-muted)",
+                          borderRadius: 4,
+                        }}
+                      >
+                        {opp.category}
+                      </span>
+                    ) : (
+                      <span style={{ color: "var(--text-muted)" }}>&mdash;</span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
-                    {opp.confidence ? (
-                      <div className="flex items-center gap-2">
-                        {confidenceBar(opp.confidence)}
-                        <span className="text-xs text-gray-500">
+                    {opp.confidence != null ? (
+                      <div className="flex items-center gap-1.5">
+                        <div
+                          className="h-1.5 rounded-sm overflow-hidden"
+                          style={{ width: 48, background: "var(--border)" }}
+                        >
+                          <div
+                            className="h-full rounded-sm"
+                            style={{
+                              width: `${Math.round(opp.confidence * 100)}%`,
+                              background: "var(--primary)",
+                            }}
+                          />
+                        </div>
+                        <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                           {Math.round(opp.confidence * 100)}%
                         </span>
                       </div>
                     ) : (
-                      "\u2014"
+                      <span style={{ color: "var(--text-muted)" }}>&mdash;</span>
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <span className="text-xs">{opp.impact || "\u2014"}</span>
+                    <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                      {opp.impact || "\u2014"}
+                    </span>
                   </td>
                   <td className="px-4 py-3">
                     <select
@@ -132,10 +174,16 @@ export default function OpportunitiesTracker() {
                       onChange={(e) =>
                         updateOpp.mutate({
                           id: opp.id,
-                          data: { status: e.target.value },
+                          data: { status: e.target.value as OpportunityStatus },
                         })
                       }
-                      className="text-xs border rounded px-2 py-1"
+                      className="text-xs border px-1.5 py-1 font-medium"
+                      style={{
+                        borderRadius: 4,
+                        borderColor: "transparent",
+                        cursor: "pointer",
+                        ...statusStyle(opp.status),
+                      }}
                     >
                       {STATUS_OPTIONS.map((s) => (
                         <option key={s} value={s}>{s}</option>
@@ -145,9 +193,16 @@ export default function OpportunitiesTracker() {
                   <td className="px-4 py-3">
                     <Link
                       to={`/reports/${opp.report_id}`}
-                      className="text-blue-600 hover:underline text-xs"
+                      className="text-xs transition-colors duration-100"
+                      style={{ color: "var(--primary)" }}
+                      onMouseEnter={(e) =>
+                        (e.currentTarget.style.color = "var(--secondary)")
+                      }
+                      onMouseLeave={(e) =>
+                        (e.currentTarget.style.color = "var(--primary)")
+                      }
                     >
-                      View Report
+                      View report
                     </Link>
                   </td>
                 </tr>
