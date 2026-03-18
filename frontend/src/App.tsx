@@ -25,18 +25,20 @@ export default function App() {
           </Routes>
         </BrowserRouter>
       </ErrorBoundary>
-      <Toaster
-        position="bottom-right"
-        toastOptions={{
-          style: {
-            background: "var(--surface)",
-            color: "var(--text)",
-            border: "1px solid var(--border)",
-            borderRadius: 6,
-            fontSize: 14,
-          },
-        }}
-      />
+      <div aria-live="polite" aria-atomic="false">
+        <Toaster
+          position="bottom-right"
+          toastOptions={{
+            style: {
+              background: "var(--surface)",
+              color: "var(--text)",
+              border: "1px solid var(--border)",
+              borderRadius: 6,
+              fontSize: 14,
+            },
+          }}
+        />
+      </div>
     </QueryClientProvider>
   );
 }
