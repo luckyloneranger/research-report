@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useMemo } from "react";
 import {
   useOpportunities,
   useUpdateOpportunity,
@@ -7,8 +7,9 @@ import {
   useBulkUpdateOpportunities,
 } from "../hooks/useOpportunities";
 import { useReports } from "../hooks/useReports";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { statusStyle } from "../utils/status";
+import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import type { Opportunity, OpportunityStatus, OpportunityImpact } from "../types";
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -37,14 +38,40 @@ function impactColor(impact: string | null): string {
   }
 }
 
+function findSimilar(opp: Opportunity, allOpps: Opportunity[]): number {
+  const normalizedTitle = opp.title.toLowerCase().trim();
+  return allOpps.filter(
+    (o) =>
+      o.id !== opp.id &&
+      o.report_id !== opp.report_id &&
+      (o.title.toLowerCase().trim() === normalizedTitle ||
+        o.title.toLowerCase().trim().includes(normalizedTitle) ||
+        normalizedTitle.includes(o.title.toLowerCase().trim()))
+  ).length;
+}
+
 export default function OpportunitiesTracker() {
-  const [statusFilter, setStatusFilter] = useState<string>("");
-  const [categoryFilter, setCategoryFilter] = useState<string>("");
-  const [impactFilter, setImpactFilter] = useState<string>("");
-  const [sortBy, setSortBy] = useState<SortableColumn>("created_at");
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
-  const [offset, setOffset] = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const statusFilter = searchParams.get("status") || "";
+  const categoryFilter = searchParams.get("category") || "";
+  const impactFilter = searchParams.get("impact") || "";
+  const sortBy = (searchParams.get("sort_by") || "created_at") as SortableColumn;
+  const sortOrder = (searchParams.get("sort_order") || "desc") as "asc" | "desc";
+  const offset = parseInt(searchParams.get("offset") || "0", 10);
   const limit = 20;
+
+  function updateParams(updates: Record<string, string>) {
+    const newParams = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) {
+        newParams.set(key, value);
+      } else {
+        newParams.delete(key);
+      }
+    }
+    setSearchParams(newParams);
+  }
 
   // Detail panel
   const [selectedOpportunity, setSelectedOpportunity] = useState<Opportunity | null>(null);
@@ -61,6 +88,18 @@ export default function OpportunitiesTracker() {
   const [newConfidence, setNewConfidence] = useState("0.5");
   const [newImpact, setNewImpact] = useState<OpportunityImpact>("medium");
   const [newReportId, setNewReportId] = useState("");
+
+  const categoryRef = useRef<HTMLInputElement>(null);
+
+  const shortcuts = useMemo(() => [
+    {
+      key: "/",
+      handler: () => categoryRef.current?.focus(),
+      description: "Focus category filter input",
+    },
+  ], []);
+
+  useKeyboardShortcuts(shortcuts);
 
   const params: Record<string, string> = {
     limit: String(limit),
@@ -87,12 +126,10 @@ export default function OpportunitiesTracker() {
 
   const toggleSort = (col: SortableColumn) => {
     if (sortBy === col) {
-      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+      updateParams({ sort_order: sortOrder === "asc" ? "desc" : "asc", offset: "" });
     } else {
-      setSortBy(col);
-      setSortOrder("asc");
+      updateParams({ sort_by: col, sort_order: "asc", offset: "" });
     }
-    setOffset(0);
   };
 
   const toggleSelect = (id: string) => {
@@ -363,7 +400,7 @@ export default function OpportunitiesTracker() {
       <div className="flex items-center gap-3 mb-6">
         <select
           value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setOffset(0); }}
+          onChange={(e) => updateParams({ status: e.target.value, offset: "" })}
           className="border px-2.5 py-1.5 text-sm"
           style={selectStyle}
         >
@@ -374,7 +411,7 @@ export default function OpportunitiesTracker() {
         </select>
         <select
           value={impactFilter}
-          onChange={(e) => { setImpactFilter(e.target.value); setOffset(0); }}
+          onChange={(e) => updateParams({ impact: e.target.value, offset: "" })}
           className="border px-2.5 py-1.5 text-sm"
           style={selectStyle}
         >
@@ -384,9 +421,10 @@ export default function OpportunitiesTracker() {
           ))}
         </select>
         <input
+          ref={categoryRef}
           type="text"
           value={categoryFilter}
-          onChange={(e) => { setCategoryFilter(e.target.value); setOffset(0); }}
+          onChange={(e) => updateParams({ category: e.target.value, offset: "" })}
           placeholder="Filter by category..."
           className="border px-2.5 py-1.5 text-sm"
           style={{
@@ -496,127 +534,145 @@ export default function OpportunitiesTracker() {
                 </tr>
               </thead>
               <tbody>
-                {opportunities.map((opp) => (
-                  <tr
-                    key={opp.id}
-                    className="transition-colors duration-100"
-                    style={{ borderBottom: "1px solid var(--border)", cursor: "pointer" }}
-                    onClick={() => setSelectedOpportunity(opp)}
-                    onMouseEnter={(e) =>
-                      (e.currentTarget.style.background = "var(--surface)")
-                    }
-                    onMouseLeave={(e) =>
-                      (e.currentTarget.style.background = "transparent")
-                    }
-                  >
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.has(opp.id)}
-                        onChange={() => toggleSelect(opp.id)}
-                        style={{ cursor: "pointer" }}
-                      />
-                    </td>
-                    <td className="px-4 py-3" style={{ maxWidth: 320 }}>
-                      <p
-                        className="font-medium truncate"
-                        style={{ color: "var(--text-strong)" }}
-                      >
-                        {opp.title}
-                      </p>
-                      <p
-                        className="text-xs mt-0.5 truncate"
-                        style={{ color: "var(--text-muted)" }}
-                      >
-                        {opp.description}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3">
-                      {opp.category ? (
+                {opportunities.map((opp) => {
+                  const similarCount = findSimilar(opp, opportunities);
+                  return (
+                    <tr
+                      key={opp.id}
+                      className="transition-colors duration-100"
+                      style={{ borderBottom: "1px solid var(--border)", cursor: "pointer" }}
+                      onClick={() => setSelectedOpportunity(opp)}
+                      onMouseEnter={(e) =>
+                        (e.currentTarget.style.background = "var(--surface)")
+                      }
+                      onMouseLeave={(e) =>
+                        (e.currentTarget.style.background = "transparent")
+                      }
+                    >
+                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(opp.id)}
+                          onChange={() => toggleSelect(opp.id)}
+                          style={{ cursor: "pointer" }}
+                        />
+                      </td>
+                      <td className="px-4 py-3" style={{ maxWidth: 320 }}>
+                        <div className="flex items-center gap-2">
+                          <p
+                            className="font-medium truncate"
+                            style={{ color: "var(--text-strong)" }}
+                          >
+                            {opp.title}
+                          </p>
+                          {similarCount > 0 && (
+                            <span
+                              className="text-xs px-1.5 py-0.5 shrink-0"
+                              style={{
+                                background: "var(--accent-muted)",
+                                color: "var(--accent)",
+                                borderRadius: 4,
+                                fontWeight: 500,
+                              }}
+                            >
+                              Similar ({similarCount})
+                            </span>
+                          )}
+                        </div>
+                        <p
+                          className="text-xs mt-0.5 truncate"
+                          style={{ color: "var(--text-muted)" }}
+                        >
+                          {opp.description}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3">
+                        {opp.category ? (
+                          <span
+                            className="text-xs px-1.5 py-0.5"
+                            style={{
+                              background: "var(--border-subtle)",
+                              color: "var(--text-muted)",
+                              borderRadius: 4,
+                            }}
+                          >
+                            {opp.category}
+                          </span>
+                        ) : (
+                          <span style={{ color: "var(--text-muted)" }}>&mdash;</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        {opp.confidence != null ? (
+                          <div className="flex items-center gap-1.5">
+                            <div
+                              className="h-1.5 rounded-sm overflow-hidden"
+                              style={{ width: 48, background: "var(--border)" }}
+                            >
+                              <div
+                                className="h-full rounded-sm"
+                                style={{
+                                  width: `${Math.round(opp.confidence * 100)}%`,
+                                  background: "var(--primary)",
+                                }}
+                              />
+                            </div>
+                            <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                              {Math.round(opp.confidence * 100)}%
+                            </span>
+                          </div>
+                        ) : (
+                          <span style={{ color: "var(--text-muted)" }}>&mdash;</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
                         <span
-                          className="text-xs px-1.5 py-0.5"
+                          className="text-xs font-medium"
+                          style={{ color: impactColor(opp.impact) }}
+                        >
+                          {opp.impact || "\u2014"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                        <select
+                          value={opp.status}
+                          onChange={(e) =>
+                            updateOpp.mutate({
+                              id: opp.id,
+                              data: { status: e.target.value as OpportunityStatus },
+                            })
+                          }
+                          className="text-xs border px-1.5 py-1 font-medium"
                           style={{
-                            background: "var(--border-subtle)",
-                            color: "var(--text-muted)",
                             borderRadius: 4,
+                            borderColor: "transparent",
+                            cursor: "pointer",
+                            ...statusStyle(opp.status),
                           }}
                         >
-                          {opp.category}
-                        </span>
-                      ) : (
-                        <span style={{ color: "var(--text-muted)" }}>&mdash;</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      {opp.confidence != null ? (
-                        <div className="flex items-center gap-1.5">
-                          <div
-                            className="h-1.5 rounded-sm overflow-hidden"
-                            style={{ width: 48, background: "var(--border)" }}
-                          >
-                            <div
-                              className="h-full rounded-sm"
-                              style={{
-                                width: `${Math.round(opp.confidence * 100)}%`,
-                                background: "var(--primary)",
-                              }}
-                            />
-                          </div>
-                          <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                            {Math.round(opp.confidence * 100)}%
-                          </span>
-                        </div>
-                      ) : (
-                        <span style={{ color: "var(--text-muted)" }}>&mdash;</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className="text-xs font-medium"
-                        style={{ color: impactColor(opp.impact) }}
-                      >
-                        {opp.impact || "\u2014"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                      <select
-                        value={opp.status}
-                        onChange={(e) =>
-                          updateOpp.mutate({
-                            id: opp.id,
-                            data: { status: e.target.value as OpportunityStatus },
-                          })
-                        }
-                        className="text-xs border px-1.5 py-1 font-medium"
-                        style={{
-                          borderRadius: 4,
-                          borderColor: "transparent",
-                          cursor: "pointer",
-                          ...statusStyle(opp.status),
-                        }}
-                      >
-                        {STATUS_OPTIONS.map((s) => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Link
-                        to={`/reports/${opp.report_id}`}
-                        className="text-xs transition-colors duration-100"
-                        style={{ color: "var(--primary)" }}
-                        onMouseEnter={(e) =>
-                          (e.currentTarget.style.color = "var(--secondary)")
-                        }
-                        onMouseLeave={(e) =>
-                          (e.currentTarget.style.color = "var(--primary)")
-                        }
-                      >
-                        View report
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                          {STATUS_OPTIONS.map((s) => (
+                            <option key={s} value={s}>{s}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-4 py-3">
+                        <Link
+                          to={`/reports/${opp.report_id}`}
+                          className="text-xs transition-colors duration-100"
+                          style={{ color: "var(--primary)" }}
+                          onMouseEnter={(e) =>
+                            (e.currentTarget.style.color = "var(--secondary)")
+                          }
+                          onMouseLeave={(e) =>
+                            (e.currentTarget.style.color = "var(--primary)")
+                          }
+                        >
+                          View report
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -624,7 +680,7 @@ export default function OpportunitiesTracker() {
             total={total}
             limit={limit}
             offset={offset}
-            onPageChange={setOffset}
+            onPageChange={(newOffset) => updateParams({ offset: newOffset ? String(newOffset) : "" })}
           />
         </>
       )}

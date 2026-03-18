@@ -1,11 +1,13 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useRef, useMemo } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useReports, useDeleteReport } from "../hooks/useReports";
 import { statusStyle } from "../utils/status";
 import { api } from "../api/client";
+import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import Pagination from "../components/Pagination";
 import ConfirmDialog from "../components/ConfirmDialog";
 import toast from "react-hot-toast";
+import { useState } from "react";
 
 const SORT_OPTIONS = [
   { label: "Newest first", sort_by: "created_at", sort_order: "desc" },
@@ -15,20 +17,52 @@ const SORT_OPTIONS = [
 ];
 
 export default function ReportList() {
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [sortIdx, setSortIdx] = useState(0);
-  const [offset, setOffset] = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const search = searchParams.get("search") || "";
+  const statusFilter = searchParams.get("status") || "";
+  const sortBy = searchParams.get("sort_by") || "created_at";
+  const sortOrder = searchParams.get("sort_order") || "desc";
+  const offset = parseInt(searchParams.get("offset") || "0", 10);
   const limit = 20;
+
+  const sortIdx = SORT_OPTIONS.findIndex(
+    (o) => o.sort_by === sortBy && o.sort_order === sortOrder
+  );
+  const effectiveSortIdx = sortIdx >= 0 ? sortIdx : 0;
+
+  function updateParams(updates: Record<string, string>) {
+    const newParams = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) {
+        newParams.set(key, value);
+      } else {
+        newParams.delete(key);
+      }
+    }
+    setSearchParams(newParams);
+  }
 
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const deleteReport = useDeleteReport();
 
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const shortcuts = useMemo(() => [
+    {
+      key: "/",
+      handler: () => searchRef.current?.focus(),
+      description: "Focus search input",
+    },
+  ], []);
+
+  useKeyboardShortcuts(shortcuts);
+
   const params: Record<string, string> = {
     limit: String(limit),
     offset: String(offset),
-    sort_by: SORT_OPTIONS[sortIdx].sort_by,
-    sort_order: SORT_OPTIONS[sortIdx].sort_order,
+    sort_by: SORT_OPTIONS[effectiveSortIdx].sort_by,
+    sort_order: SORT_OPTIONS[effectiveSortIdx].sort_order,
   };
   if (search.trim()) params.search = search.trim();
   if (statusFilter) params.status = statusFilter;
@@ -83,9 +117,10 @@ export default function ReportList() {
 
       <div className="flex items-center gap-3 mb-6 flex-wrap">
         <input
+          ref={searchRef}
           type="text"
           value={search}
-          onChange={(e) => { setSearch(e.target.value); setOffset(0); }}
+          onChange={(e) => updateParams({ search: e.target.value, offset: "" })}
           placeholder="Search reports..."
           className="border px-2.5 py-1.5 text-sm"
           style={inputStyle}
@@ -94,7 +129,7 @@ export default function ReportList() {
         />
         <select
           value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setOffset(0); }}
+          onChange={(e) => updateParams({ status: e.target.value, offset: "" })}
           className="border px-2.5 py-1.5 text-sm"
           style={selectStyle}
         >
@@ -104,8 +139,15 @@ export default function ReportList() {
           <option value="archived">archived</option>
         </select>
         <select
-          value={sortIdx}
-          onChange={(e) => { setSortIdx(Number(e.target.value)); setOffset(0); }}
+          value={effectiveSortIdx}
+          onChange={(e) => {
+            const idx = Number(e.target.value);
+            updateParams({
+              sort_by: SORT_OPTIONS[idx].sort_by,
+              sort_order: SORT_OPTIONS[idx].sort_order,
+              offset: "",
+            });
+          }}
           className="border px-2.5 py-1.5 text-sm"
           style={selectStyle}
         >
@@ -210,7 +252,7 @@ export default function ReportList() {
             total={total}
             limit={limit}
             offset={offset}
-            onPageChange={setOffset}
+            onPageChange={(newOffset) => updateParams({ offset: newOffset ? String(newOffset) : "" })}
           />
         </>
       )}

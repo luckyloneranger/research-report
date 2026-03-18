@@ -1,14 +1,26 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useResearchJobs, useCreateResearch, useRetryResearch } from "../hooks/useResearchJobs";
 import { api } from "../api/client";
 import { Link } from "react-router-dom";
 import { statusStyle } from "../utils/status";
+import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import toast from "react-hot-toast";
 import type { ResearchJob } from "../types";
 
 export default function ResearchLauncher() {
   const [topic, setTopic] = useState("");
   const [context, setContext] = useState("");
+  const topicRef = useRef<HTMLInputElement>(null);
+
+  const shortcuts = useMemo(() => [
+    {
+      key: "n",
+      handler: () => topicRef.current?.focus(),
+      description: "Focus topic input",
+    },
+  ], []);
+
+  useKeyboardShortcuts(shortcuts);
   const { data: jobsData, isLoading } = useResearchJobs();
   const jobs = jobsData?.data;
   const createResearch = useCreateResearch();
@@ -72,6 +84,7 @@ export default function ResearchLauncher() {
             Topic
           </label>
           <input
+            ref={topicRef}
             type="text"
             value={topic}
             onChange={(e) => setTopic(e.target.value)}

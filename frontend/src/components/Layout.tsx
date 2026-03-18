@@ -1,4 +1,7 @@
+import { useState, useMemo } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
+import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
+import KeyboardShortcutsHelp from "./KeyboardShortcutsHelp";
 
 const navItems = [
   { path: "/", label: "Research", icon: "M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" },
@@ -8,6 +11,22 @@ const navItems = [
 
 export default function Layout() {
   const location = useLocation();
+  const [showHelp, setShowHelp] = useState(false);
+
+  const shortcuts = useMemo(() => [
+    {
+      key: "?",
+      handler: () => setShowHelp((prev) => !prev),
+      description: "Show keyboard shortcuts help",
+    },
+    {
+      key: "Escape",
+      handler: () => setShowHelp(false),
+      description: "Close help modal",
+    },
+  ], []);
+
+  useKeyboardShortcuts(shortcuts);
 
   return (
     <div className="flex h-screen" style={{ background: "var(--bg)" }}>
@@ -71,10 +90,18 @@ export default function Layout() {
         </nav>
 
         <div
-          className="px-5 py-4 border-t text-xs"
-          style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}
+          className="px-5 py-4 border-t"
+          style={{ borderColor: "var(--border)" }}
         >
-          Gemini Deep Research
+          <div className="text-xs" style={{ color: "var(--text-muted)" }}>
+            Gemini Deep Research
+          </div>
+          <div
+            className="mt-1"
+            style={{ color: "var(--text-muted)", fontSize: 10, opacity: 0.6 }}
+          >
+            ? for shortcuts
+          </div>
         </div>
       </aside>
 
@@ -83,6 +110,8 @@ export default function Layout() {
           <Outlet />
         </div>
       </main>
+
+      <KeyboardShortcutsHelp open={showHelp} onClose={() => setShowHelp(false)} />
     </div>
   );
 }
