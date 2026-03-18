@@ -15,7 +15,33 @@ export function useUpdateOpportunity() {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: OpportunityUpdate }) =>
       api.updateOpportunity(id, data),
-    onSuccess: () =>
+    onMutate: async ({ id, data }) => {
+      await queryClient.cancelQueries({ queryKey: ["opportunities"] });
+      const previousQueries = queryClient.getQueriesData<PaginatedResponse<Opportunity>>({
+        queryKey: ["opportunities"],
+      });
+      queryClient.setQueriesData<PaginatedResponse<Opportunity>>(
+        { queryKey: ["opportunities"] },
+        (old) => {
+          if (!old) return old;
+          return {
+            ...old,
+            data: old.data.map((opp) =>
+              opp.id === id ? { ...opp, ...data } as Opportunity : opp
+            ),
+          };
+        }
+      );
+      return { previousQueries };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousQueries) {
+        for (const [key, data] of context.previousQueries) {
+          queryClient.setQueryData(key, data);
+        }
+      }
+    },
+    onSettled: () =>
       queryClient.invalidateQueries({ queryKey: ["opportunities"] }),
   });
 }
