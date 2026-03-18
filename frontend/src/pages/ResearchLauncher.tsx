@@ -6,6 +6,7 @@ import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import toast from "react-hot-toast";
 import { SkeletonJobList } from "../components/Skeleton";
 import StatusBadge from "../components/StatusBadge";
+import EmptyState from "../components/EmptyState";
 import type { ResearchJob } from "../types";
 
 export default function ResearchLauncher() {
@@ -29,6 +30,7 @@ export default function ResearchLauncher() {
   const retryResearch = useRetryResearch();
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
+  const [elapsedMs, setElapsedMs] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,6 +66,25 @@ export default function ResearchLauncher() {
     };
     return () => eventSource.close();
   }, [activeJobId]);
+
+  useEffect(() => {
+    if (!activeJobId) {
+      setElapsedMs(0);
+      return;
+    }
+    const start = Date.now();
+    const interval = setInterval(() => {
+      setElapsedMs(Date.now() - start);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [activeJobId]);
+
+  function formatElapsed(ms: number): string {
+    const totalSec = Math.floor(ms / 1000);
+    const min = Math.floor(totalSec / 60);
+    const sec = totalSec % 60;
+    return min > 0 ? `${min}m ${sec}s` : `${sec}s`;
+  }
 
   return (
     <div>
@@ -223,6 +244,19 @@ export default function ResearchLauncher() {
                 );
               })}
             </div>
+            {/* Progress bar */}
+            <div className="mt-2 h-0.5 rounded-full overflow-hidden" style={{ background: "var(--border)" }}>
+              <div className="h-full rounded-full progress-bar-indeterminate" style={{ background: "var(--primary)", width: "30%" }} />
+            </div>
+            {/* Time info */}
+            <div className="flex items-center justify-between mt-2">
+              <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                Deep research typically takes 3–10 minutes
+              </span>
+              <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+                {formatElapsed(elapsedMs)}
+              </span>
+            </div>
           </div>
         );
       })()}
@@ -237,7 +271,24 @@ export default function ResearchLauncher() {
       {isLoading ? (
         <SkeletonJobList />
       ) : !jobs?.length ? (
-        <p className="text-sm" style={{ color: "var(--text-muted)" }}>No research jobs yet.</p>
+        <EmptyState
+          icon={
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          }
+          title="No research jobs yet"
+          description="Submit a topic above to start your first deep research."
+          action={
+            <button
+              onClick={() => topicRef.current?.focus()}
+              className="px-3 py-1.5 text-xs font-medium"
+              style={{ background: "var(--primary)", color: "#0d1117", borderRadius: 6, border: "none", cursor: "pointer" }}
+            >
+              Start researching
+            </button>
+          }
+        />
       ) : (
         <div
           className="border overflow-hidden"

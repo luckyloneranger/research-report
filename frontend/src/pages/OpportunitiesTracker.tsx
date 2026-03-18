@@ -17,6 +17,7 @@ import OpportunityDetailPanel from "../components/OpportunityDetailPanel";
 import toast from "react-hot-toast";
 import { SkeletonTableRow } from "../components/Skeleton";
 import Highlight from "../components/Highlight";
+import EmptyState from "../components/EmptyState";
 
 const STATUS_OPTIONS = ["suggested", "accepted", "dismissed", "in_progress", "acted_on"];
 const IMPACT_OPTIONS = ["low", "medium", "high"];
@@ -576,7 +577,36 @@ export default function OpportunitiesTracker() {
           </table>
         </div>
       ) : !opportunities?.length ? (
-        <p className="text-sm" style={{ color: "var(--text-muted)" }}>No opportunities found.</p>
+        statusFilter || impactFilter || categoryFilter ? (
+          <EmptyState
+            icon={
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+            }
+            title="No matching opportunities"
+            description="Try adjusting your filters."
+            action={
+              <button
+                onClick={() => updateParams({ status: "", impact: "", category: "", offset: "" })}
+                className="px-3 py-1.5 text-xs font-medium"
+                style={{ background: "var(--border-subtle)", color: "var(--text)", borderRadius: 6, border: "none", cursor: "pointer" }}
+              >
+                Clear filters
+              </button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+            }
+            title="No opportunities yet"
+            description="Opportunities are extracted from research reports."
+          />
+        )
       ) : (
         <>
           <div className="overflow-x-auto">

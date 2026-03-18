@@ -4,12 +4,12 @@ import { useReports, useDeleteReport } from "../hooks/useReports";
 import { api } from "../api/client";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import Pagination from "../components/Pagination";
-import ConfirmDialog from "../components/ConfirmDialog";
+import { showUndoToast } from "../components/UndoToast";
 import toast from "react-hot-toast";
 import { SkeletonCard } from "../components/Skeleton";
 import StatusBadge from "../components/StatusBadge";
 import Highlight from "../components/Highlight";
-import { useState } from "react";
+import EmptyState from "../components/EmptyState";
 
 const SORT_OPTIONS = [
   { label: "Newest first", sort_by: "created_at", sort_order: "desc" },
@@ -45,7 +45,6 @@ export default function ReportList() {
     setSearchParams(newParams);
   }
 
-  const [deleteId, setDeleteId] = useState<string | null>(null);
   const deleteReport = useDeleteReport();
 
   const searchRef = useRef<HTMLInputElement>(null);
@@ -73,12 +72,13 @@ export default function ReportList() {
   const reports = reportsData?.data;
   const total = reportsData?.total ?? 0;
 
-  const handleDelete = () => {
-    if (!deleteId) return;
-    deleteReport.mutate(deleteId, {
+  const handleDelete = (id: string) => {
+    deleteReport.mutate(id, {
       onSuccess: () => {
-        toast.success("Report deleted");
-        setDeleteId(null);
+        showUndoToast({
+          message: "Report deleted",
+          onUndo: () => toast("Report deletion cannot be undone", { icon: "\u2139\uFE0F" }),
+        });
       },
       onError: () => toast.error("Delete failed"),
     });
@@ -164,9 +164,45 @@ export default function ReportList() {
           {Array.from({ length: 3 }).map((_, i) => <SkeletonCard key={i} />)}
         </div>
       ) : !reports?.length ? (
-        <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-          No reports found.
-        </p>
+        search || statusFilter ? (
+          <EmptyState
+            icon={
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+            }
+            title="No matching reports"
+            description="Try adjusting your search or filters."
+            action={
+              <button
+                onClick={() => updateParams({ search: "", status: "", offset: "" })}
+                className="px-3 py-1.5 text-xs font-medium"
+                style={{ background: "var(--border-subtle)", color: "var(--text)", borderRadius: 6, border: "none", cursor: "pointer" }}
+              >
+                Clear filters
+              </button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+            }
+            title="No reports yet"
+            description="Start a research job to generate your first report."
+            action={
+              <Link
+                to="/"
+                className="px-3 py-1.5 text-xs font-medium"
+                style={{ background: "var(--primary)", color: "#0d1117", borderRadius: 6, textDecoration: "none" }}
+              >
+                Start research
+              </Link>
+            }
+          />
+        )
       ) : (
         <>
           <div
@@ -230,7 +266,7 @@ export default function ReportList() {
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      setDeleteId(report.id);
+                      handleDelete(report.id);
                     }}
                     aria-label="Delete report"
                     className="text-xs px-2 py-0.5 font-medium transition-opacity duration-100"
@@ -258,13 +294,6 @@ export default function ReportList() {
         </>
       )}
 
-      <ConfirmDialog
-        open={deleteId !== null}
-        title="Delete report"
-        message="This action cannot be undone. Are you sure you want to delete this report?"
-        onConfirm={handleDelete}
-        onCancel={() => setDeleteId(null)}
-      />
     </div>
   );
 }
