@@ -8,6 +8,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import toast from "react-hot-toast";
 import { SkeletonCard } from "../components/Skeleton";
 import StatusBadge from "../components/StatusBadge";
+import Highlight from "../components/Highlight";
 import { useState } from "react";
 
 const SORT_OPTIONS = [
@@ -192,14 +193,14 @@ export default function ReportList() {
                     className="text-sm font-medium"
                     style={{ color: "var(--text-strong)" }}
                   >
-                    {report.title}
+                    <Highlight text={report.title} query={search} />
                   </p>
                   {report.summary && (
                     <p
                       className="text-sm mt-1 line-clamp-2"
                       style={{ color: "var(--text-muted)" }}
                     >
-                      {report.summary}
+                      <Highlight text={report.summary} query={search} />
                     </p>
                   )}
                   <p className="text-xs mt-2" style={{ color: "var(--text-muted)" }}>
