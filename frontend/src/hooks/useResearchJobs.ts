@@ -1,9 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { ResearchJob } from "../types";
+import type { PaginatedResponse } from "../api/client";
 
-export function useResearchJobs() {
-  return useQuery<ResearchJob[]>({ queryKey: ["research"], queryFn: api.listResearch });
+export function useResearchJobs(params?: Record<string, string>) {
+  return useQuery<PaginatedResponse<ResearchJob>>({
+    queryKey: ["research", params],
+    queryFn: () => api.listResearch(params),
+  });
 }
 
 export function useCreateResearch() {

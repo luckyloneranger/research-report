@@ -9,7 +9,8 @@ import type { ResearchJob } from "../types";
 export default function ResearchLauncher() {
   const [topic, setTopic] = useState("");
   const [context, setContext] = useState("");
-  const { data: jobs, isLoading } = useResearchJobs();
+  const { data: jobsData, isLoading } = useResearchJobs();
+  const jobs = jobsData?.data;
   const createResearch = useCreateResearch();
   const retryResearch = useRetryResearch();
   const [activeJobId, setActiveJobId] = useState<string | null>(null);

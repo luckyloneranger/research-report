@@ -1,9 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { Opportunity, OpportunityCreate, OpportunityUpdate, BulkUpdateRequest } from "../types";
+import type { PaginatedResponse } from "../api/client";
 
 export function useOpportunities(params?: Record<string, string>) {
-  return useQuery<Opportunity[]>({
+  return useQuery<PaginatedResponse<Opportunity>>({
     queryKey: ["opportunities", params],
     queryFn: () => api.listOpportunities(params),
   });

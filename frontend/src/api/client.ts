@@ -10,6 +10,11 @@ import type {
 
 const API_URL = import.meta.env.VITE_API_URL;
 
+export interface PaginatedResponse<T> {
+  data: T[];
+  total: number;
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -28,11 +33,33 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return response.json();
 }
 
+async function requestList<T>(path: string): Promise<PaginatedResponse<T>> {
+  const response = await fetch(`${API_URL}${path}`, {
+    headers: { "Content-Type": "application/json" },
+  });
+  if (!response.ok) {
+    let message = `API error: ${response.status}`;
+    try {
+      const body = await response.json();
+      if (body.detail) message = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+    } catch {
+      // ignore parse errors
+    }
+    throw new Error(message);
+  }
+  const data = await response.json();
+  const total = parseInt(response.headers.get("X-Total-Count") || "0", 10);
+  return { data, total: total || data.length };
+}
+
 export const api = {
   // Research
   createResearch: (data: { topic: string; context?: string }) =>
     request<ResearchJob>("/research/", { method: "POST", body: JSON.stringify(data) }),
-  listResearch: () => request<ResearchJob[]>("/research/"),
+  listResearch: (params?: Record<string, string>): Promise<PaginatedResponse<ResearchJob>> => {
+    const query = params ? `?${new URLSearchParams(params)}` : "";
+    return requestList<ResearchJob>(`/research/${query}`);
+  },
   getResearch: (id: string) => request<ResearchJob>(`/research/${id}`),
   retryResearch: (id: string) =>
     request<ResearchJob>(`/research/${id}/retry`, { method: "POST" }),
@@ -40,9 +67,9 @@ export const api = {
     request<void>(`/research/${id}`, { method: "DELETE" }),
 
   // Reports
-  listReports: (params?: Record<string, string>) => {
+  listReports: (params?: Record<string, string>): Promise<PaginatedResponse<Report>> => {
     const query = params ? `?${new URLSearchParams(params)}` : "";
-    return request<Report[]>(`/reports/${query}`);
+    return requestList<Report>(`/reports/${query}`);
   },
   getReport: (id: string) => request<Report>(`/reports/${id}`),
   updateReport: (id: string, data: ReportUpdate) =>
@@ -62,9 +89,9 @@ export const api = {
   },
 
   // Opportunities
-  listOpportunities: (params?: Record<string, string>) => {
+  listOpportunities: (params?: Record<string, string>): Promise<PaginatedResponse<Opportunity>> => {
     const query = params ? `?${new URLSearchParams(params)}` : "";
-    return request<Opportunity[]>(`/opportunities/${query}`);
+    return requestList<Opportunity>(`/opportunities/${query}`);
   },
   getOpportunity: (id: string) => request<Opportunity>(`/opportunities/${id}`),
   createOpportunity: (data: OpportunityCreate) =>

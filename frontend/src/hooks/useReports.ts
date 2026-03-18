@@ -1,9 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { Report, ReportUpdate } from "../types";
+import type { PaginatedResponse } from "../api/client";
 
 export function useReports(params?: Record<string, string>) {
-  return useQuery<Report[]>({
+  return useQuery<PaginatedResponse<Report>>({
     queryKey: ["reports", params],
     queryFn: () => api.listReports(params),
   });

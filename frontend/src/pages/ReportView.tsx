@@ -1,9 +1,12 @@
 import { useParams, Link } from "react-router-dom";
 import { useReport, useUpdateReport } from "../hooks/useReports";
 import { api } from "../api/client";
+import type { PaginatedResponse } from "../api/client";
+import type { Opportunity } from "../types";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import toast from "react-hot-toast";
 
 export default function ReportView() {
   const { id } = useParams<{ id: string }>();
@@ -11,11 +14,12 @@ export default function ReportView() {
   const updateReport = useUpdateReport(id!);
   const queryClient = useQueryClient();
 
-  const { data: opportunities } = useQuery({
+  const { data: oppsData } = useQuery<PaginatedResponse<Opportunity>>({
     queryKey: ["opportunities", { report_id: id }],
     queryFn: () => api.listOpportunities({ report_id: id! }),
     enabled: !!id,
   });
+  const opportunities = oppsData?.data;
 
   const updateOpp = useMutation({
     mutationFn: ({ oppId, data }: { oppId: string; data: any }) =>
@@ -31,6 +35,33 @@ export default function ReportView() {
 
   const sections = report.content?.sections || [];
   const sources = report.content?.sources || [];
+
+  const handleExport = async () => {
+    try {
+      await api.exportReport(id!, "md");
+      toast.success("Report downloaded");
+    } catch {
+      toast.error("Export failed");
+    }
+  };
+
+  const handleArchive = () => {
+    updateReport.mutate(
+      { status: "archived" },
+      {
+        onSuccess: () => toast.success("Report archived"),
+        onError: () => toast.error("Failed to archive report"),
+      }
+    );
+  };
+
+  const secondaryBtn: React.CSSProperties = {
+    background: "var(--border-subtle)",
+    color: "var(--text-muted)",
+    borderRadius: 6,
+    border: "none",
+    cursor: "pointer",
+  };
 
   return (
     <div>
@@ -58,21 +89,39 @@ export default function ReportView() {
             {opportunities && ` · ${opportunities.length} opportunities`}
           </p>
         </div>
-        {report.status === "draft" && (
+        <div className="flex items-center gap-2 shrink-0">
           <button
-            onClick={() => updateReport.mutate({ status: "reviewed" })}
+            onClick={handleExport}
             className="px-3 py-1.5 text-xs font-medium transition-opacity duration-100"
-            style={{
-              background: "var(--success)",
-              color: "#0d1117",
-              borderRadius: 6,
-              border: "none",
-              cursor: "pointer",
-            }}
+            style={secondaryBtn}
           >
-            Mark reviewed
+            Download
           </button>
-        )}
+          {report.status === "reviewed" && (
+            <button
+              onClick={handleArchive}
+              className="px-3 py-1.5 text-xs font-medium transition-opacity duration-100"
+              style={secondaryBtn}
+            >
+              Archive
+            </button>
+          )}
+          {report.status === "draft" && (
+            <button
+              onClick={() => updateReport.mutate({ status: "reviewed" })}
+              className="px-3 py-1.5 text-xs font-medium transition-opacity duration-100"
+              style={{
+                background: "var(--success)",
+                color: "#0d1117",
+                borderRadius: 6,
+                border: "none",
+                cursor: "pointer",
+              }}
+            >
+              Mark reviewed
+            </button>
+          )}
+        </div>
       </div>
 
       {report.summary && (

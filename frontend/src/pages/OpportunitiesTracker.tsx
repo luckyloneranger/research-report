@@ -1,26 +1,168 @@
 import { useState } from "react";
-import { useOpportunities, useUpdateOpportunity } from "../hooks/useOpportunities";
+import {
+  useOpportunities,
+  useUpdateOpportunity,
+  useCreateOpportunity,
+  useDeleteOpportunity,
+  useBulkUpdateOpportunities,
+} from "../hooks/useOpportunities";
+import { useReports } from "../hooks/useReports";
 import { Link } from "react-router-dom";
 import { statusStyle } from "../utils/status";
-import type { OpportunityStatus } from "../types";
+import type { OpportunityStatus, OpportunityImpact } from "../types";
+import Pagination from "../components/Pagination";
+import ConfirmDialog from "../components/ConfirmDialog";
+import toast from "react-hot-toast";
 
 const STATUS_OPTIONS = ["suggested", "accepted", "dismissed", "in_progress", "acted_on"];
 const IMPACT_OPTIONS = ["low", "medium", "high"];
+
+type SortableColumn = "title" | "category" | "confidence" | "impact" | "status" | "created_at";
+
+const COLUMN_DEFS: { key: SortableColumn; label: string }[] = [
+  { key: "title", label: "Title" },
+  { key: "category", label: "Category" },
+  { key: "confidence", label: "Confidence" },
+  { key: "impact", label: "Impact" },
+  { key: "status", label: "Status" },
+];
+
+function impactColor(impact: string | null): string {
+  switch (impact) {
+    case "high": return "var(--accent)";
+    case "medium": return "var(--warning)";
+    case "low": return "var(--text-muted)";
+    default: return "var(--text-muted)";
+  }
+}
 
 export default function OpportunitiesTracker() {
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [impactFilter, setImpactFilter] = useState<string>("");
+  const [sortBy, setSortBy] = useState<SortableColumn>("created_at");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
+  const [offset, setOffset] = useState(0);
+  const limit = 20;
 
-  const params: Record<string, string> = {};
+  // Bulk selection
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [confirmAction, setConfirmAction] = useState<{ type: string; label: string } | null>(null);
+
+  // New opportunity form
+  const [showNewForm, setShowNewForm] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newDesc, setNewDesc] = useState("");
+  const [newCategory, setNewCategory] = useState("");
+  const [newConfidence, setNewConfidence] = useState("0.5");
+  const [newImpact, setNewImpact] = useState<OpportunityImpact>("medium");
+  const [newReportId, setNewReportId] = useState("");
+
+  const params: Record<string, string> = {
+    limit: String(limit),
+    offset: String(offset),
+    sort_by: sortBy,
+    sort_order: sortOrder,
+  };
   if (statusFilter) params.status = statusFilter;
   if (categoryFilter) params.category = categoryFilter;
   if (impactFilter) params.impact = impactFilter;
 
-  const { data: opportunities, isLoading } = useOpportunities(
-    Object.keys(params).length > 0 ? params : undefined
-  );
+  const { data: oppsData, isLoading } = useOpportunities(params);
+  const opportunities = oppsData?.data;
+  const total = oppsData?.total ?? 0;
+
   const updateOpp = useUpdateOpportunity();
+  const createOpp = useCreateOpportunity();
+  const deleteOpp = useDeleteOpportunity();
+  const bulkUpdate = useBulkUpdateOpportunities();
+
+  // For the new form's report_id selector
+  const { data: reportsData } = useReports();
+  const reports = reportsData?.data;
+
+  const toggleSort = (col: SortableColumn) => {
+    if (sortBy === col) {
+      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+    } else {
+      setSortBy(col);
+      setSortOrder("asc");
+    }
+    setOffset(0);
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    if (!opportunities) return;
+    if (selectedIds.size === opportunities.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(opportunities.map((o) => o.id)));
+    }
+  };
+
+  const handleBulkAction = () => {
+    if (!confirmAction) return;
+    const ids = Array.from(selectedIds);
+    if (confirmAction.type === "delete") {
+      Promise.all(ids.map((id) => deleteOpp.mutateAsync(id)))
+        .then(() => {
+          toast.success(`Deleted ${ids.length} opportunities`);
+          setSelectedIds(new Set());
+          setConfirmAction(null);
+        })
+        .catch(() => toast.error("Some deletions failed"));
+    } else {
+      const status = confirmAction.type as OpportunityStatus;
+      bulkUpdate.mutate(
+        { opp_ids: ids, status },
+        {
+          onSuccess: () => {
+            toast.success(`Updated ${ids.length} opportunities to ${status}`);
+            setSelectedIds(new Set());
+            setConfirmAction(null);
+          },
+          onError: () => toast.error("Bulk update failed"),
+        }
+      );
+    }
+  };
+
+  const handleCreateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim() || !newDesc.trim() || !newReportId) return;
+    createOpp.mutate(
+      {
+        report_id: newReportId,
+        title: newTitle.trim(),
+        description: newDesc.trim(),
+        category: newCategory.trim() || undefined,
+        confidence: parseFloat(newConfidence) || undefined,
+        impact: newImpact,
+      },
+      {
+        onSuccess: () => {
+          toast.success("Opportunity created");
+          setNewTitle("");
+          setNewDesc("");
+          setNewCategory("");
+          setNewConfidence("0.5");
+          setNewImpact("medium");
+          setNewReportId("");
+          setShowNewForm(false);
+        },
+        onError: () => toast.error("Failed to create opportunity"),
+      }
+    );
+  };
 
   const selectStyle: React.CSSProperties = {
     background: "var(--surface)",
@@ -30,19 +172,157 @@ export default function OpportunitiesTracker() {
     outline: "none",
   };
 
+  const inputStyle: React.CSSProperties = {
+    ...selectStyle,
+    width: "100%",
+  };
+
   return (
     <div>
-      <h1
-        className="text-lg font-semibold mb-6"
-        style={{ color: "var(--text-strong)" }}
-      >
-        Opportunities
-      </h1>
+      <div className="flex items-center justify-between mb-6">
+        <h1
+          className="text-lg font-semibold"
+          style={{ color: "var(--text-strong)" }}
+        >
+          Opportunities
+        </h1>
+        <button
+          onClick={() => setShowNewForm(!showNewForm)}
+          className="px-3 py-1.5 text-xs font-medium transition-opacity duration-100"
+          style={{
+            background: "var(--primary)",
+            color: "#0d1117",
+            borderRadius: 6,
+            border: "none",
+            cursor: "pointer",
+          }}
+        >
+          {showNewForm ? "Cancel" : "New"}
+        </button>
+      </div>
+
+      {showNewForm && (
+        <form
+          onSubmit={handleCreateSubmit}
+          className="border p-5 mb-6"
+          style={{
+            background: "var(--surface)",
+            borderColor: "var(--border)",
+            borderRadius: 8,
+          }}
+        >
+          <div className="grid grid-cols-2 gap-4 mb-4">
+            <div>
+              <label className="block text-xs mb-1 font-medium" style={{ color: "var(--text-muted)" }}>
+                Title
+              </label>
+              <input
+                type="text"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                className="border px-2.5 py-1.5 text-sm"
+                style={inputStyle}
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs mb-1 font-medium" style={{ color: "var(--text-muted)" }}>
+                Category
+              </label>
+              <input
+                type="text"
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                className="border px-2.5 py-1.5 text-sm"
+                style={inputStyle}
+              />
+            </div>
+          </div>
+          <div className="mb-4">
+            <label className="block text-xs mb-1 font-medium" style={{ color: "var(--text-muted)" }}>
+              Description
+            </label>
+            <textarea
+              value={newDesc}
+              onChange={(e) => setNewDesc(e.target.value)}
+              rows={2}
+              className="border px-2.5 py-1.5 text-sm resize-none"
+              style={inputStyle}
+              required
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-4 mb-4">
+            <div>
+              <label className="block text-xs mb-1 font-medium" style={{ color: "var(--text-muted)" }}>
+                Confidence (0-1)
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="1"
+                step="0.1"
+                value={newConfidence}
+                onChange={(e) => setNewConfidence(e.target.value)}
+                className="border px-2.5 py-1.5 text-sm"
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label className="block text-xs mb-1 font-medium" style={{ color: "var(--text-muted)" }}>
+                Impact
+              </label>
+              <select
+                value={newImpact}
+                onChange={(e) => setNewImpact(e.target.value as OpportunityImpact)}
+                className="border px-2.5 py-1.5 text-sm w-full"
+                style={selectStyle}
+              >
+                {IMPACT_OPTIONS.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs mb-1 font-medium" style={{ color: "var(--text-muted)" }}>
+                Report
+              </label>
+              <select
+                value={newReportId}
+                onChange={(e) => setNewReportId(e.target.value)}
+                className="border px-2.5 py-1.5 text-sm w-full"
+                style={selectStyle}
+                required
+              >
+                <option value="">Select report...</option>
+                {reports?.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={createOpp.isPending}
+            className="px-3 py-1.5 text-xs font-medium transition-opacity duration-100 disabled:opacity-40"
+            style={{
+              background: "var(--primary)",
+              color: "#0d1117",
+              borderRadius: 6,
+              border: "none",
+              cursor: createOpp.isPending ? "default" : "pointer",
+            }}
+          >
+            {createOpp.isPending ? "Creating..." : "Create"}
+          </button>
+        </form>
+      )}
 
       <div className="flex items-center gap-3 mb-6">
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => { setStatusFilter(e.target.value); setOffset(0); }}
           className="border px-2.5 py-1.5 text-sm"
           style={selectStyle}
         >
@@ -53,7 +333,7 @@ export default function OpportunitiesTracker() {
         </select>
         <select
           value={impactFilter}
-          onChange={(e) => setImpactFilter(e.target.value)}
+          onChange={(e) => { setImpactFilter(e.target.value); setOffset(0); }}
           className="border px-2.5 py-1.5 text-sm"
           style={selectStyle}
         >
@@ -65,7 +345,7 @@ export default function OpportunitiesTracker() {
         <input
           type="text"
           value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
+          onChange={(e) => { setCategoryFilter(e.target.value); setOffset(0); }}
           placeholder="Filter by category..."
           className="border px-2.5 py-1.5 text-sm"
           style={{
@@ -77,140 +357,243 @@ export default function OpportunitiesTracker() {
         />
       </div>
 
+      {selectedIds.size > 0 && (
+        <div
+          className="flex items-center gap-3 mb-4 px-4 py-2.5 border"
+          style={{
+            background: "var(--surface)",
+            borderColor: "var(--border)",
+            borderRadius: 6,
+          }}
+        >
+          <span className="text-xs font-medium" style={{ color: "var(--text-strong)" }}>
+            {selectedIds.size} selected
+          </span>
+          <button
+            onClick={() => setConfirmAction({ type: "accepted", label: "accept" })}
+            className="text-xs px-2.5 py-1 font-medium"
+            style={{
+              background: "var(--success-muted)",
+              color: "var(--success)",
+              borderRadius: 4,
+              border: "none",
+              cursor: "pointer",
+            }}
+          >
+            Accept
+          </button>
+          <button
+            onClick={() => setConfirmAction({ type: "dismissed", label: "dismiss" })}
+            className="text-xs px-2.5 py-1 font-medium"
+            style={{
+              background: "var(--border-subtle)",
+              color: "var(--text-muted)",
+              borderRadius: 4,
+              border: "none",
+              cursor: "pointer",
+            }}
+          >
+            Dismiss
+          </button>
+          <button
+            onClick={() => setConfirmAction({ type: "delete", label: "delete" })}
+            className="text-xs px-2.5 py-1 font-medium"
+            style={{
+              background: "var(--danger-muted)",
+              color: "var(--danger)",
+              borderRadius: 4,
+              border: "none",
+              cursor: "pointer",
+            }}
+          >
+            Delete
+          </button>
+        </div>
+      )}
+
       {isLoading ? (
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>Loading...</p>
       ) : !opportunities?.length ? (
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>No opportunities found.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
-            <thead>
-              <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                {["Title", "Category", "Confidence", "Impact", "Status", ""].map((h) => (
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
+              <thead>
+                <tr style={{ borderBottom: "1px solid var(--border)" }}>
+                  <th className="text-left px-4 py-2.5" style={{ width: 32 }}>
+                    <input
+                      type="checkbox"
+                      checked={opportunities.length > 0 && selectedIds.size === opportunities.length}
+                      onChange={toggleAll}
+                      style={{ cursor: "pointer" }}
+                    />
+                  </th>
+                  {COLUMN_DEFS.map((col) => (
+                    <th
+                      key={col.key}
+                      className="text-left px-4 py-2.5 text-xs font-medium"
+                      style={{
+                        color: "var(--text-muted)",
+                        cursor: "pointer",
+                        userSelect: "none",
+                      }}
+                      onClick={() => toggleSort(col.key)}
+                    >
+                      {col.label}
+                      {sortBy === col.key && (
+                        <span className="ml-1">
+                          {sortOrder === "asc" ? "\u25B2" : "\u25BC"}
+                        </span>
+                      )}
+                    </th>
+                  ))}
                   <th
-                    key={h}
                     className="text-left px-4 py-2.5 text-xs font-medium"
                     style={{ color: "var(--text-muted)" }}
+                  />
+                </tr>
+              </thead>
+              <tbody>
+                {opportunities.map((opp) => (
+                  <tr
+                    key={opp.id}
+                    className="transition-colors duration-100"
+                    style={{ borderBottom: "1px solid var(--border)" }}
+                    onMouseEnter={(e) =>
+                      (e.currentTarget.style.background = "var(--surface)")
+                    }
+                    onMouseLeave={(e) =>
+                      (e.currentTarget.style.background = "transparent")
+                    }
                   >
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {opportunities.map((opp: any) => (
-                <tr
-                  key={opp.id}
-                  className="transition-colors duration-100"
-                  style={{ borderBottom: "1px solid var(--border)" }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.background = "var(--surface)")
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = "transparent")
-                  }
-                >
-                  <td className="px-4 py-3" style={{ maxWidth: 320 }}>
-                    <p
-                      className="font-medium truncate"
-                      style={{ color: "var(--text-strong)" }}
-                    >
-                      {opp.title}
-                    </p>
-                    <p
-                      className="text-xs mt-0.5 truncate"
-                      style={{ color: "var(--text-muted)" }}
-                    >
-                      {opp.description}
-                    </p>
-                  </td>
-                  <td className="px-4 py-3">
-                    {opp.category ? (
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(opp.id)}
+                        onChange={() => toggleSelect(opp.id)}
+                        style={{ cursor: "pointer" }}
+                      />
+                    </td>
+                    <td className="px-4 py-3" style={{ maxWidth: 320 }}>
+                      <p
+                        className="font-medium truncate"
+                        style={{ color: "var(--text-strong)" }}
+                      >
+                        {opp.title}
+                      </p>
+                      <p
+                        className="text-xs mt-0.5 truncate"
+                        style={{ color: "var(--text-muted)" }}
+                      >
+                        {opp.description}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3">
+                      {opp.category ? (
+                        <span
+                          className="text-xs px-1.5 py-0.5"
+                          style={{
+                            background: "var(--border-subtle)",
+                            color: "var(--text-muted)",
+                            borderRadius: 4,
+                          }}
+                        >
+                          {opp.category}
+                        </span>
+                      ) : (
+                        <span style={{ color: "var(--text-muted)" }}>&mdash;</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {opp.confidence != null ? (
+                        <div className="flex items-center gap-1.5">
+                          <div
+                            className="h-1.5 rounded-sm overflow-hidden"
+                            style={{ width: 48, background: "var(--border)" }}
+                          >
+                            <div
+                              className="h-full rounded-sm"
+                              style={{
+                                width: `${Math.round(opp.confidence * 100)}%`,
+                                background: "var(--primary)",
+                              }}
+                            />
+                          </div>
+                          <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                            {Math.round(opp.confidence * 100)}%
+                          </span>
+                        </div>
+                      ) : (
+                        <span style={{ color: "var(--text-muted)" }}>&mdash;</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
                       <span
-                        className="text-xs px-1.5 py-0.5"
+                        className="text-xs font-medium"
+                        style={{ color: impactColor(opp.impact) }}
+                      >
+                        {opp.impact || "\u2014"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <select
+                        value={opp.status}
+                        onChange={(e) =>
+                          updateOpp.mutate({
+                            id: opp.id,
+                            data: { status: e.target.value as OpportunityStatus },
+                          })
+                        }
+                        className="text-xs border px-1.5 py-1 font-medium"
                         style={{
-                          background: "var(--border-subtle)",
-                          color: "var(--text-muted)",
                           borderRadius: 4,
+                          borderColor: "transparent",
+                          cursor: "pointer",
+                          ...statusStyle(opp.status),
                         }}
                       >
-                        {opp.category}
-                      </span>
-                    ) : (
-                      <span style={{ color: "var(--text-muted)" }}>&mdash;</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    {opp.confidence != null ? (
-                      <div className="flex items-center gap-1.5">
-                        <div
-                          className="h-1.5 rounded-sm overflow-hidden"
-                          style={{ width: 48, background: "var(--border)" }}
-                        >
-                          <div
-                            className="h-full rounded-sm"
-                            style={{
-                              width: `${Math.round(opp.confidence * 100)}%`,
-                              background: "var(--primary)",
-                            }}
-                          />
-                        </div>
-                        <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                          {Math.round(opp.confidence * 100)}%
-                        </span>
-                      </div>
-                    ) : (
-                      <span style={{ color: "var(--text-muted)" }}>&mdash;</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                      {opp.impact || "\u2014"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <select
-                      value={opp.status}
-                      onChange={(e) =>
-                        updateOpp.mutate({
-                          id: opp.id,
-                          data: { status: e.target.value as OpportunityStatus },
-                        })
-                      }
-                      className="text-xs border px-1.5 py-1 font-medium"
-                      style={{
-                        borderRadius: 4,
-                        borderColor: "transparent",
-                        cursor: "pointer",
-                        ...statusStyle(opp.status),
-                      }}
-                    >
-                      {STATUS_OPTIONS.map((s) => (
-                        <option key={s} value={s}>{s}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-4 py-3">
-                    <Link
-                      to={`/reports/${opp.report_id}`}
-                      className="text-xs transition-colors duration-100"
-                      style={{ color: "var(--primary)" }}
-                      onMouseEnter={(e) =>
-                        (e.currentTarget.style.color = "var(--secondary)")
-                      }
-                      onMouseLeave={(e) =>
-                        (e.currentTarget.style.color = "var(--primary)")
-                      }
-                    >
-                      View report
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                        {STATUS_OPTIONS.map((s) => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="px-4 py-3">
+                      <Link
+                        to={`/reports/${opp.report_id}`}
+                        className="text-xs transition-colors duration-100"
+                        style={{ color: "var(--primary)" }}
+                        onMouseEnter={(e) =>
+                          (e.currentTarget.style.color = "var(--secondary)")
+                        }
+                        onMouseLeave={(e) =>
+                          (e.currentTarget.style.color = "var(--primary)")
+                        }
+                      >
+                        View report
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            total={total}
+            limit={limit}
+            offset={offset}
+            onPageChange={setOffset}
+          />
+        </>
       )}
+
+      <ConfirmDialog
+        open={confirmAction !== null}
+        title={`${confirmAction?.label ?? ""} ${selectedIds.size} opportunities`}
+        message={`Are you sure you want to ${confirmAction?.label ?? ""} ${selectedIds.size} selected opportunities?`}
+        onConfirm={handleBulkAction}
+        onCancel={() => setConfirmAction(null)}
+      />
     </div>
   );
 }

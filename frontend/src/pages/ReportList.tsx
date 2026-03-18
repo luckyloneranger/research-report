@@ -1,9 +1,76 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useReports } from "../hooks/useReports";
+import { useReports, useDeleteReport } from "../hooks/useReports";
 import { statusStyle } from "../utils/status";
+import { api } from "../api/client";
+import Pagination from "../components/Pagination";
+import ConfirmDialog from "../components/ConfirmDialog";
+import toast from "react-hot-toast";
+
+const SORT_OPTIONS = [
+  { label: "Newest first", sort_by: "created_at", sort_order: "desc" },
+  { label: "Oldest first", sort_by: "created_at", sort_order: "asc" },
+  { label: "Title A-Z", sort_by: "title", sort_order: "asc" },
+  { label: "Title Z-A", sort_by: "title", sort_order: "desc" },
+];
 
 export default function ReportList() {
-  const { data: reports, isLoading } = useReports();
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [sortIdx, setSortIdx] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const limit = 20;
+
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const deleteReport = useDeleteReport();
+
+  const params: Record<string, string> = {
+    limit: String(limit),
+    offset: String(offset),
+    sort_by: SORT_OPTIONS[sortIdx].sort_by,
+    sort_order: SORT_OPTIONS[sortIdx].sort_order,
+  };
+  if (search.trim()) params.search = search.trim();
+  if (statusFilter) params.status = statusFilter;
+
+  const { data: reportsData, isLoading } = useReports(params);
+  const reports = reportsData?.data;
+  const total = reportsData?.total ?? 0;
+
+  const handleDelete = () => {
+    if (!deleteId) return;
+    deleteReport.mutate(deleteId, {
+      onSuccess: () => {
+        toast.success("Report deleted");
+        setDeleteId(null);
+      },
+      onError: () => toast.error("Delete failed"),
+    });
+  };
+
+  const handleExport = async (e: React.MouseEvent, id: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      await api.exportReport(id, "md");
+      toast.success("Report downloaded");
+    } catch {
+      toast.error("Export failed");
+    }
+  };
+
+  const selectStyle: React.CSSProperties = {
+    background: "var(--surface)",
+    borderColor: "var(--border)",
+    color: "var(--text)",
+    borderRadius: 6,
+    outline: "none",
+  };
+
+  const inputStyle: React.CSSProperties = {
+    ...selectStyle,
+    minWidth: 200,
+  };
 
   return (
     <div>
@@ -14,31 +81,68 @@ export default function ReportList() {
         Reports
       </h1>
 
+      <div className="flex items-center gap-3 mb-6 flex-wrap">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); setOffset(0); }}
+          placeholder="Search reports..."
+          className="border px-2.5 py-1.5 text-sm"
+          style={inputStyle}
+          onFocus={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
+          onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
+        />
+        <select
+          value={statusFilter}
+          onChange={(e) => { setStatusFilter(e.target.value); setOffset(0); }}
+          className="border px-2.5 py-1.5 text-sm"
+          style={selectStyle}
+        >
+          <option value="">All statuses</option>
+          <option value="draft">draft</option>
+          <option value="reviewed">reviewed</option>
+          <option value="archived">archived</option>
+        </select>
+        <select
+          value={sortIdx}
+          onChange={(e) => { setSortIdx(Number(e.target.value)); setOffset(0); }}
+          className="border px-2.5 py-1.5 text-sm"
+          style={selectStyle}
+        >
+          {SORT_OPTIONS.map((opt, i) => (
+            <option key={i} value={i}>{opt.label}</option>
+          ))}
+        </select>
+      </div>
+
       {isLoading ? (
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>Loading reports...</p>
       ) : !reports?.length ? (
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-          No reports yet. Start a research job first.
+          No reports found.
         </p>
       ) : (
-        <div
-          className="border overflow-hidden"
-          style={{ borderColor: "var(--border)", borderRadius: 8 }}
-        >
-          {reports.map((report: any, i: number) => (
-            <Link
-              key={report.id}
-              to={`/reports/${report.id}`}
-              className="block px-5 py-4 transition-colors duration-100"
-              style={{
-                borderBottom: i < reports.length - 1 ? "1px solid var(--border)" : "none",
-                background: "var(--surface)",
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-raised)")}
-              onMouseLeave={(e) => (e.currentTarget.style.background = "var(--surface)")}
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex-1 min-w-0">
+        <>
+          <div
+            className="border overflow-hidden"
+            style={{ borderColor: "var(--border)", borderRadius: 8 }}
+          >
+            {reports.map((report, i) => (
+              <div
+                key={report.id}
+                className="flex items-start justify-between px-5 py-4 transition-colors duration-100"
+                style={{
+                  borderBottom: i < reports.length - 1 ? "1px solid var(--border)" : "none",
+                  background: "var(--surface)",
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-raised)")}
+                onMouseLeave={(e) => (e.currentTarget.style.background = "var(--surface)")}
+              >
+                <Link
+                  to={`/reports/${report.id}`}
+                  className="flex-1 min-w-0"
+                  style={{ textDecoration: "none" }}
+                >
                   <p
                     className="text-sm font-medium"
                     style={{ color: "var(--text-strong)" }}
@@ -60,18 +164,64 @@ export default function ReportList() {
                       year: "numeric",
                     })}
                   </p>
+                </Link>
+                <div className="flex items-center gap-2 shrink-0 ml-4 mt-0.5">
+                  <button
+                    onClick={(e) => handleExport(e, report.id)}
+                    className="text-xs px-2 py-0.5 font-medium transition-opacity duration-100"
+                    style={{
+                      background: "var(--border-subtle)",
+                      color: "var(--text-muted)",
+                      borderRadius: 4,
+                      border: "none",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Export
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setDeleteId(report.id);
+                    }}
+                    className="text-xs px-2 py-0.5 font-medium transition-opacity duration-100"
+                    style={{
+                      background: "var(--danger-muted)",
+                      color: "var(--danger)",
+                      borderRadius: 4,
+                      border: "none",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Delete
+                  </button>
+                  <span
+                    className="text-xs font-medium px-2 py-0.5 shrink-0"
+                    style={{ borderRadius: 4, ...statusStyle(report.status) }}
+                  >
+                    {report.status}
+                  </span>
                 </div>
-                <span
-                  className="text-xs font-medium px-2 py-0.5 shrink-0 mt-0.5"
-                  style={{ borderRadius: 4, ...statusStyle(report.status) }}
-                >
-                  {report.status}
-                </span>
               </div>
-            </Link>
-          ))}
-        </div>
+            ))}
+          </div>
+          <Pagination
+            total={total}
+            limit={limit}
+            offset={offset}
+            onPageChange={setOffset}
+          />
+        </>
       )}
+
+      <ConfirmDialog
+        open={deleteId !== null}
+        title="Delete report"
+        message="This action cannot be undone. Are you sure you want to delete this report?"
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteId(null)}
+      />
     </div>
   );
 }
