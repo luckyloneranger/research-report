@@ -2,15 +2,16 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { useResearchJobs, useCreateResearch, useRetryResearch } from "../hooks/useResearchJobs";
 import { api } from "../api/client";
 import { Link } from "react-router-dom";
-import { statusStyle } from "../utils/status";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import toast from "react-hot-toast";
 import { SkeletonJobList } from "../components/Skeleton";
+import StatusBadge from "../components/StatusBadge";
 import type { ResearchJob } from "../types";
 
 export default function ResearchLauncher() {
   const [topic, setTopic] = useState("");
   const [context, setContext] = useState("");
+  const [topicError, setTopicError] = useState("");
   const topicRef = useRef<HTMLInputElement>(null);
 
   const shortcuts = useMemo(() => [
@@ -31,7 +32,12 @@ export default function ResearchLauncher() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!topic.trim()) return;
+    if (!topic.trim()) {
+      setTopicError("Topic is required");
+      topicRef.current?.focus();
+      return;
+    }
+    setTopicError("");
     const result = await createResearch.mutateAsync({
       topic: topic.trim(),
       context: context.trim() || undefined,
@@ -88,7 +94,10 @@ export default function ResearchLauncher() {
             ref={topicRef}
             type="text"
             value={topic}
-            onChange={(e) => setTopic(e.target.value)}
+            onChange={(e) => {
+              setTopic(e.target.value);
+              if (topicError) setTopicError("");
+            }}
             placeholder="e.g., AI agent frameworks comparison 2026"
             className="w-full px-3 py-2 border text-sm"
             style={{
@@ -99,8 +108,14 @@ export default function ResearchLauncher() {
               outline: "none",
             }}
             onFocus={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
-            onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
+            onBlur={(e) => {
+              e.currentTarget.style.borderColor = "var(--border)";
+              if (!topic.trim()) setTopicError("Topic is required");
+            }}
           />
+          {topicError && (
+            <p className="text-xs mt-1" style={{ color: "var(--danger)" }}>{topicError}</p>
+          )}
         </div>
         <div className="mb-4">
           <label
@@ -312,12 +327,7 @@ export default function ResearchLauncher() {
                     Re-run
                   </button>
                 )}
-                <span
-                  className="text-xs font-medium px-2 py-0.5"
-                  style={{ borderRadius: 4, ...statusStyle(job.status) }}
-                >
-                  {job.status}
-                </span>
+                <StatusBadge status={job.status} />
               </div>
             </Link>
           ))}

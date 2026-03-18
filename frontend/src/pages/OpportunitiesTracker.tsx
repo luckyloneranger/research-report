@@ -89,6 +89,7 @@ export default function OpportunitiesTracker() {
   const [newConfidence, setNewConfidence] = useState("0.5");
   const [newImpact, setNewImpact] = useState<OpportunityImpact>("medium");
   const [newReportId, setNewReportId] = useState("");
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const categoryRef = useRef<HTMLInputElement>(null);
 
@@ -180,7 +181,17 @@ export default function OpportunitiesTracker() {
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim() || !newDesc.trim() || !newReportId) return;
+    const errors: Record<string, string> = {};
+    if (!newTitle.trim()) errors.title = "Title is required";
+    if (!newDesc.trim()) errors.description = "Description is required";
+    if (!newReportId) errors.report = "Report is required";
+    const conf = parseFloat(newConfidence);
+    if (isNaN(conf) || conf < 0 || conf > 1) errors.confidence = "Must be between 0 and 1";
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      return;
+    }
+    setFormErrors({});
     createOpp.mutate(
       {
         report_id: newReportId,
@@ -298,11 +309,15 @@ export default function OpportunitiesTracker() {
               <input
                 type="text"
                 value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
+                onChange={(e) => {
+                  setNewTitle(e.target.value);
+                  if (formErrors.title) setFormErrors(prev => { const next = {...prev}; delete next.title; return next; });
+                }}
                 className="border px-2.5 py-1.5 text-sm"
                 style={inputStyle}
                 required
               />
+              {formErrors.title && <p className="text-xs mt-1" style={{ color: "var(--danger)" }}>{formErrors.title}</p>}
             </div>
             <div>
               <label className="block text-xs mb-1 font-medium" style={{ color: "var(--text-muted)" }}>
@@ -323,12 +338,16 @@ export default function OpportunitiesTracker() {
             </label>
             <textarea
               value={newDesc}
-              onChange={(e) => setNewDesc(e.target.value)}
+              onChange={(e) => {
+                setNewDesc(e.target.value);
+                if (formErrors.description) setFormErrors(prev => { const next = {...prev}; delete next.description; return next; });
+              }}
               rows={2}
               className="border px-2.5 py-1.5 text-sm resize-none"
               style={inputStyle}
               required
             />
+            {formErrors.description && <p className="text-xs mt-1" style={{ color: "var(--danger)" }}>{formErrors.description}</p>}
           </div>
           <div className="grid grid-cols-3 gap-4 mb-4">
             <div>
@@ -341,10 +360,14 @@ export default function OpportunitiesTracker() {
                 max="1"
                 step="0.1"
                 value={newConfidence}
-                onChange={(e) => setNewConfidence(e.target.value)}
+                onChange={(e) => {
+                  setNewConfidence(e.target.value);
+                  if (formErrors.confidence) setFormErrors(prev => { const next = {...prev}; delete next.confidence; return next; });
+                }}
                 className="border px-2.5 py-1.5 text-sm"
                 style={inputStyle}
               />
+              {formErrors.confidence && <p className="text-xs mt-1" style={{ color: "var(--danger)" }}>{formErrors.confidence}</p>}
             </div>
             <div>
               <label className="block text-xs mb-1 font-medium" style={{ color: "var(--text-muted)" }}>
@@ -367,7 +390,10 @@ export default function OpportunitiesTracker() {
               </label>
               <select
                 value={newReportId}
-                onChange={(e) => setNewReportId(e.target.value)}
+                onChange={(e) => {
+                  setNewReportId(e.target.value);
+                  if (formErrors.report) setFormErrors(prev => { const next = {...prev}; delete next.report; return next; });
+                }}
                 className="border px-2.5 py-1.5 text-sm w-full"
                 style={selectStyle}
                 required
@@ -379,6 +405,7 @@ export default function OpportunitiesTracker() {
                   </option>
                 ))}
               </select>
+              {formErrors.report && <p className="text-xs mt-1" style={{ color: "var(--danger)" }}>{formErrors.report}</p>}
             </div>
           </div>
           <button
